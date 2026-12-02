@@ -123,12 +123,12 @@ TextureImporter:
       name: Pool_Lv1_R0
       rect:
         serializedVersion: 2
-        x: 17
-        y: 530
-        width: 397
-        height: 211
+        x: 4
+        y: 623
+        width: 380
+        height: 198
       alignment: 9
-      pivot: {x: 0.498741, y: 0.483412}
+      pivot: {x: 0.494740, y: 0.484850}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -145,12 +145,12 @@ TextureImporter:
       name: Pool_Lv1_R1
       rect:
         serializedVersion: 2
-        x: 449
-        y: 530
-        width: 397
-        height: 211
+        x: 416
+        y: 623
+        width: 380
+        height: 238
       alignment: 9
-      pivot: {x: 0.498741, y: 0.483412}
+      pivot: {x: 0.494740, y: 0.403360}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -167,12 +167,12 @@ TextureImporter:
       name: Pool_Lv1_R2
       rect:
         serializedVersion: 2
-        x: 881
-        y: 530
-        width: 397
-        height: 261
+        x: 873
+        y: 623
+        width: 390
+        height: 198
       alignment: 9
-      pivot: {x: 0.498741, y: 0.390805}
+      pivot: {x: 0.482050, y: 0.484850}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -189,12 +189,12 @@ TextureImporter:
       name: Pool_Lv1_R3
       rect:
         serializedVersion: 2
-        x: 1298
-        y: 530
-        width: 428
-        height: 211
+        x: 1308
+        y: 623
+        width: 380
+        height: 214
       alignment: 9
-      pivot: {x: 0.462617, y: 0.483412}
+      pivot: {x: 0.494740, y: 0.448600}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -211,12 +211,12 @@ TextureImporter:
       name: Pool_Lv2_R0
       rect:
         serializedVersion: 2
-        x: 14
-        y: 265
-        width: 404
-        height: 230
+        x: 4
+        y: 341
+        width: 408
+        height: 229
       alignment: 9
-      pivot: {x: 0.490099, y: 0.443478}
+      pivot: {x: 0.473040, y: 0.419210}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -233,12 +233,12 @@ TextureImporter:
       name: Pool_Lv2_R1
       rect:
         serializedVersion: 2
-        x: 446
-        y: 265
-        width: 403
-        height: 211
+        x: 416
+        y: 341
+        width: 385
+        height: 278
       alignment: 9
-      pivot: {x: 0.491315, y: 0.483412}
+      pivot: {x: 0.488310, y: 0.352520}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -255,12 +255,12 @@ TextureImporter:
       name: Pool_Lv2_R2
       rect:
         serializedVersion: 2
-        x: 881
-        y: 265
-        width: 397
-        height: 261
+        x: 873
+        y: 341
+        width: 431
+        height: 224
       alignment: 9
-      pivot: {x: 0.498741, y: 0.390805}
+      pivot: {x: 0.436190, y: 0.428570}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -277,12 +277,12 @@ TextureImporter:
       name: Pool_Lv2_R3
       rect:
         serializedVersion: 2
-        x: 1298
-        y: 265
-        width: 428
-        height: 229
+        x: 1308
+        y: 341
+        width: 383
+        height: 255
       alignment: 9
-      pivot: {x: 0.462617, y: 0.445415}
+      pivot: {x: 0.490860, y: 0.419610}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -299,12 +299,12 @@ TextureImporter:
       name: Pool_Lv3_R0
       rect:
         serializedVersion: 2
-        x: 14
-        y: 0
-        width: 404
-        height: 244
+        x: 4
+        y: 4
+        width: 405
+        height: 333
       alignment: 9
-      pivot: {x: 0.490099, y: 0.418033}
+      pivot: {x: 0.464200, y: 0.300300}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -321,12 +321,12 @@ TextureImporter:
       name: Pool_Lv3_R1
       rect:
         serializedVersion: 2
-        x: 446
-        y: 0
-        width: 403
-        height: 240
+        x: 416
+        y: 4
+        width: 453
+        height: 253
       alignment: 9
-      pivot: {x: 0.491315, y: 0.425000}
+      pivot: {x: 0.415010, y: 0.383400}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -343,12 +343,12 @@ TextureImporter:
       name: Pool_Lv3_R2
       rect:
         serializedVersion: 2
-        x: 881
-        y: 0
-        width: 397
-        height: 240
+        x: 873
+        y: 4
+        width: 402
+        height: 274
       alignment: 9
-      pivot: {x: 0.498741, y: 0.425000}
+      pivot: {x: 0.467660, y: 0.390510}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -365,12 +365,12 @@ TextureImporter:
       name: Pool_Lv3_R3
       rect:
         serializedVersion: 2
-        x: 1313
-        y: 0
-        width: 397
-        height: 245
+        x: 1308
+        y: 4
+        width: 420
+        height: 275
       alignment: 9
-      pivot: {x: 0.498741, y: 0.416327}
+      pivot: {x: 0.461900, y: 0.349090}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []

@@ -123,12 +123,12 @@ TextureImporter:
       name: Bungalows_Lv1_R0
       rect:
         serializedVersion: 2
-        x: 2
-        y: 546
-        width: 429
-        height: 269
+        x: 4
+        y: 560
+        width: 366
+        height: 233
       alignment: 9
-      pivot: {x: 0.461538, y: 0.379182}
+      pivot: {x: 0.448090, y: 0.287550}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -145,12 +145,12 @@ TextureImporter:
       name: Bungalows_Lv1_R1
       rect:
         serializedVersion: 2
-        x: 435
-        y: 546
-        width: 429
-        height: 269
+        x: 387
+        y: 560
+        width: 329
+        height: 256
       alignment: 9
-      pivot: {x: 0.461538, y: 0.379182}
+      pivot: {x: 0.386020, y: 0.351560}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -167,12 +167,12 @@ TextureImporter:
       name: Bungalows_Lv1_R2
       rect:
         serializedVersion: 2
-        x: 868
-        y: 546
-        width: 429
-        height: 205
+        x: 743
+        y: 560
+        width: 366
+        height: 195
       alignment: 9
-      pivot: {x: 0.461538, y: 0.497561}
+      pivot: {x: 0.448090, y: 0.461540}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -189,12 +189,12 @@ TextureImporter:
       name: Bungalows_Lv1_R3
       rect:
         serializedVersion: 2
-        x: 1317
-        y: 546
-        width: 396
-        height: 269
+        x: 1113
+        y: 560
+        width: 303
+        height: 256
       alignment: 9
-      pivot: {x: 0.500000, y: 0.379182}
+      pivot: {x: 0.541250, y: 0.351560}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -211,12 +211,12 @@ TextureImporter:
       name: Bungalows_Lv2_R0
       rect:
         serializedVersion: 2
-        x: 2
-        y: 273
-        width: 429
-        height: 269
+        x: 4
+        y: 293
+        width: 366
+        height: 263
       alignment: 9
-      pivot: {x: 0.461538, y: 0.379182}
+      pivot: {x: 0.448090, y: 0.254750}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -233,12 +233,12 @@ TextureImporter:
       name: Bungalows_Lv2_R1
       rect:
         serializedVersion: 2
-        x: 435
-        y: 273
-        width: 429
-        height: 269
+        x: 387
+        y: 293
+        width: 352
+        height: 256
       alignment: 9
-      pivot: {x: 0.461538, y: 0.379182}
+      pivot: {x: 0.360800, y: 0.351560}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -255,12 +255,12 @@ TextureImporter:
       name: Bungalows_Lv2_R2
       rect:
         serializedVersion: 2
-        x: 868
-        y: 273
-        width: 429
-        height: 205
+        x: 743
+        y: 293
+        width: 366
+        height: 196
       alignment: 9
-      pivot: {x: 0.461538, y: 0.497561}
+      pivot: {x: 0.448090, y: 0.464290}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -277,12 +277,12 @@ TextureImporter:
       name: Bungalows_Lv2_R3
       rect:
         serializedVersion: 2
-        x: 1317
-        y: 273
-        width: 396
-        height: 269
+        x: 1113
+        y: 293
+        width: 303
+        height: 256
       alignment: 9
-      pivot: {x: 0.500000, y: 0.379182}
+      pivot: {x: 0.541250, y: 0.351560}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -299,12 +299,12 @@ TextureImporter:
       name: Bungalows_Lv3_R0
       rect:
         serializedVersion: 2
-        x: 2
-        y: 0
-        width: 429
-        height: 269
+        x: 4
+        y: 4
+        width: 379
+        height: 264
       alignment: 9
-      pivot: {x: 0.461538, y: 0.379182}
+      pivot: {x: 0.432720, y: 0.257580}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -321,12 +321,12 @@ TextureImporter:
       name: Bungalows_Lv3_R1
       rect:
         serializedVersion: 2
-        x: 435
-        y: 0
-        width: 429
-        height: 269
+        x: 387
+        y: 4
+        width: 352
+        height: 272
       alignment: 9
-      pivot: {x: 0.461538, y: 0.379182}
+      pivot: {x: 0.360800, y: 0.330880}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -343,12 +343,12 @@ TextureImporter:
       name: Bungalows_Lv3_R2
       rect:
         serializedVersion: 2
-        x: 868
-        y: 0
-        width: 429
-        height: 269
+        x: 743
+        y: 4
+        width: 366
+        height: 228
       alignment: 9
-      pivot: {x: 0.461538, y: 0.379182}
+      pivot: {x: 0.448090, y: 0.399120}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -365,12 +365,12 @@ TextureImporter:
       name: Bungalows_Lv3_R3
       rect:
         serializedVersion: 2
-        x: 1301
-        y: 0
-        width: 429
-        height: 269
+        x: 1113
+        y: 4
+        width: 323
+        height: 285
       alignment: 9
-      pivot: {x: 0.461538, y: 0.379182}
+      pivot: {x: 0.507740, y: 0.315790}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
