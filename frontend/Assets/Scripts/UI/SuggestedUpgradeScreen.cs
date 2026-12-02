@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using ResortIsland.Analytics;
 using ResortIsland.Backend;
 using ResortIsland.Config;
 using ResortIsland.Economy;
@@ -41,6 +42,7 @@ namespace ResortIsland.UI
         private PlacedBuilding suggested;
         private UpgradeRecommendation recommendation;
         private Action closed;
+        private UpgradeTakeRateTracker takeRate;
 
         public int Order => StepOrder;
         public bool IsOpen => closed != null;
@@ -143,6 +145,11 @@ namespace ResortIsland.UI
             closed = onClosed;
             root.SetActive(true);
             Refresh();
+
+            // upgrade_take_rate; the analytics service may start after this screen, so it is looked up now
+            IAnalytics analytics = AnalyticsService.Current;
+            takeRate = analytics != null ? new UpgradeTakeRateTracker(analytics) : null;
+            takeRate?.Offered(suggested.Config.Id, upgrades.Rules.Clamp(suggested.Level) + 1);
             return true;
         }
 
@@ -160,7 +167,10 @@ namespace ResortIsland.UI
         {
             if (suggested == null || upgrades == null) return;
             if (upgrades.TryUpgrade(suggested) == UpgradeStatus.Available)
+            {
+                takeRate?.Taken(suggested.Config.Id, suggested.Level);
                 Close();
+            }
             else
                 Refresh();
         }
