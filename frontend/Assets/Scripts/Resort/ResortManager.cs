@@ -892,6 +892,21 @@ namespace ResortIsland.Resort
             }
         }
 
+        /// Fills <paramref name="needIds"/> with the needs served by buildings that have a Worker assigned.
+        public void CollectStaffedNeeds(HashSet<string> needIds)
+        {
+            if (needIds == null) return;
+            needIds.Clear();
+            foreach (GameObject workerObject in workers)
+            {
+                if (workerObject == null) continue;
+                WorkerAI worker = workerObject.GetComponent<WorkerAI>();
+                PlacedBuilding building = worker != null ? worker.AssignedBuilding : null;
+                if (building == null || building.Config == null || building.Config.ServedNeed == null) continue;
+                needIds.Add(building.Config.ServedNeed.Id);
+            }
+        }
+
         public void SelectWorker(WorkerAI worker)
         {
             ClearWorkerSelection();
