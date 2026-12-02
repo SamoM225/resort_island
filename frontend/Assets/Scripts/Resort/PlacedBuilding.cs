@@ -9,6 +9,8 @@ namespace ResortIsland.Resort
         private Sprite prefabSprite;
 
         public BuildingConfig Config { get; private set; }
+        /// Id of the building site (IslandLayout) the building stands on; null for none.
+        public string SiteId { get; set; }
         /// Origin (lowest x/y cell) of the footprint.
         public Vector3Int Cell { get; private set; }
         /// 0…3, see BuildingRotation.

@@ -310,6 +310,28 @@ namespace ResortIsland.Resort
             return true;
         }
 
+        /// Lays a predefined route (SiteRoutes) as the building's generated path: route[0] is the cell in
+        /// front of its door, the rest leads to the hub. Cells that already hold a path stay as they are
+        /// (the first one gets the entry towards the door); cells that are no free land are skipped.
+        public void AddRoute(PathFootprint building, IReadOnlyList<Vector3Int> route)
+        {
+            if (route == null || route.Count == 0) return;
+            for (int i = 0; i < route.Count; i++)
+            {
+                Vector3Int cell = route[i];
+                int entry = i == 0 ? EntryTowards(building, cell) : 0;
+                if (cells.TryGetValue(cell, out var existing))
+                {
+                    if (entry != 0) cells[cell] = existing.WithEntry(existing.EntryMask | entry);
+                }
+                else if (isWalkable(cell))
+                {
+                    cells[cell] = new PathCell(PathKind.Auto, building.Owner, entry, DefaultStyle);
+                }
+            }
+            Changed?.Invoke();
+        }
+
         private bool IsPassable(Vector3Int cell) => isWalkable(cell) || IsMain(cell);
 
         private static int EntryTowards(PathFootprint building, Vector3Int cell)

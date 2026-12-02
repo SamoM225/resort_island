@@ -113,13 +113,12 @@ namespace ResortIsland.Resort
             pressCanPan = !IsPointerOverUi() && (button == 2 || !PlacerUsesPress());
         }
 
-        // the left press belongs to the placer: painting a path, or dragging a building
+        // the left press belongs to the placer while a path tool paints
         private bool PlacerUsesPress()
         {
-            if (placer == null || resort == null) return false;
-            if (placer.ActivePathTool != PathTool.None) return true;
-            if (placer.SelectedBuilding != null) return false; // placing happens on release, a drag moves the view
-            return resort.TryGetBuilding(resort.WorldToCell(ScreenToWorld(Input.mousePosition)), out _);
+            // buildings stand on their sites and are not dragged any more: a drag over one moves the view,
+            // a tap (no drag) still selects it
+            return placer != null && resort != null && placer.ActivePathTool != PathTool.None;
         }
 
         private void UpdatePinch()
