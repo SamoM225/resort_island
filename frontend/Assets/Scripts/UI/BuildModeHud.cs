@@ -127,7 +127,10 @@ namespace ResortIsland.UI
         private float openAmount;
         private float refreshTimer;
 
-        private int ReachedWave => waves != null && waves.State != null ? waves.State.NextWave : 1;
+        /// The build menu tray is open (a tap on a building then selects it for the menu).
+        public bool IsOpen => open;
+
+        private int ReachedWave =>waves != null && waves.State != null ? waves.State.NextWave : 1;
         private PathStyleCatalog Styles => resort != null ? resort.PathStyles : null;
 
         // The menu must not depend on the scene being up to date: it is added at runtime when the scene

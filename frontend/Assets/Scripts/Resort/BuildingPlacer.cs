@@ -61,6 +61,8 @@ namespace ResortIsland.Resort
 
         /// A building was placed through SelectBuilding (the build menu charges for it).
         public event Action<BuildingConfig> BuildingPlaced;
+        /// A building on the island was tapped (not dragged, turned or picked as a worker's target).
+        public event Action<PlacedBuilding> BuildingTapped;
 
         public PathTool ActivePathTool => pathTool;
         public BuildingConfig SelectedBuilding => selectedConfig;
@@ -309,11 +311,12 @@ namespace ResortIsland.Resort
             if (!dragMoved && dragRotation == building.Rotation)
             {
                 // Assignment starts only after the worker avatar itself was clicked.
-                if (resort.SelectedWorker != null &&
-                    !resort.ReassignSelectedWorker(building))
+                bool workerTarget = resort.SelectedWorker != null;
+                if (workerTarget && !resort.ReassignSelectedWorker(building))
                     ShowWorkerError();
                 SelectedPlaced = building;
                 resort.RefreshPosition(building);
+                if (!workerTarget && !CameraController.DraggedThisPress) BuildingTapped?.Invoke(building);
             }
             else if (commit && changed)
             {

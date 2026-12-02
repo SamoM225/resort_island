@@ -12,6 +12,8 @@ namespace ResortIsland.Resort
         public int cellY;
         /// 0…3, see BuildingRotation.
         public int rotation;
+        /// Upgrade level 1…; 0 = a save from before upgrades, loads as level 1.
+        public int level = 1;
     }
 
     [Serializable]

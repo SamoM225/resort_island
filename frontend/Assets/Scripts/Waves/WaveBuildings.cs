@@ -49,6 +49,25 @@ namespace ResortIsland.Waves
                 building.Staffed = staffedNeeds.Contains(building.NeedId);
         }
 
+        public bool Serves(string needId) => needId != null && byNeed.ContainsKey(needId);
+
+        public int SeatsOf(string needId)
+        {
+            if (needId == null || !byNeed.TryGetValue(needId, out BuildingService building))
+                throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
+
+            return building.Seats;
+        }
+
+        /// Seats of the building that serves the need, e.g. after an upgrade.
+        public void SetSeats(string needId, int seats)
+        {
+            if (needId == null || !byNeed.TryGetValue(needId, out BuildingService building))
+                throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
+
+            building.SetSeats(seats);
+        }
+
         public void Tick(double seconds)
         {
             foreach (BuildingService building in byNeed.Values)
