@@ -114,6 +114,7 @@ namespace ResortIsland.Upgrades
                 return UpgradeStatus.NotEnoughCoins;
 
             building.SetLevel(Rules.Clamp(building.Level) + 1);
+            if (economy != null) economy.AddResortValue(Rules.ResortValue(building.Level));
             Apply(building);
             resort.SaveGame();
             Upgraded?.Invoke(building);

@@ -49,6 +49,15 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void Rules_ReadTheResortValueOfEveryLevel()
+        {
+            Assert.AreEqual(0, rules.ResortValue(1));
+            Assert.AreEqual(500, rules.ResortValue(2));
+            Assert.AreEqual(1200, rules.ResortValue(3));
+            Assert.Throws<ArgumentException>(() => new BuildingLevelRules(new[] { new BuildingLevelConfig { Level = 1, Capacity = 3, ResortValue = -1 } }));
+        }
+
+        [Test]
         public void Clamp_KeepsBrokenSavedLevelsOnTheLadder()
         {
             Assert.AreEqual(1, rules.Clamp(0));

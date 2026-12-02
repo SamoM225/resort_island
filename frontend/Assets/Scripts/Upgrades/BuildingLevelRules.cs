@@ -24,6 +24,8 @@ namespace ResortIsland.Upgrades
                     throw new ArgumentException($"Level {level.Level} has no seats.", nameof(levels));
                 if (level.UpgradeCost < 0)
                     throw new ArgumentException($"Level {level.Level} has a negative cost.", nameof(levels));
+                if (level.ResortValue < 0)
+                    throw new ArgumentException($"Level {level.Level} has a negative Resort Value.", nameof(levels));
                 if (byLevel.ContainsKey(level.Level))
                     throw new ArgumentException($"Level {level.Level} is in the config twice.", nameof(levels));
 
@@ -56,6 +58,9 @@ namespace ResortIsland.Upgrades
 
         /// Coins for the next level; 0 at the max level.
         public int NextCost(int level) => IsMax(level) ? 0 : byLevel[Clamp(level) + 1].UpgradeCost;
+
+        /// Resort Value a building adds when it reaches the level.
+        public int ResortValue(int level) => byLevel[Clamp(level)].ResortValue;
 
         public static BuildingLevelRules From(BuildingsConfig buildings)
         {
