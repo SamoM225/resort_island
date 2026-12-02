@@ -34,6 +34,9 @@ namespace ResortIsland.Waves
         public WaveArrivalsPresenter Arrivals { get; private set; }
         public List<IBuildingQueue> BuildingQueues { get; } = new List<IBuildingQueue>();
         public WaveBuildings Buildings { get; private set; }
+        /// The UPGRADE step after Wave Complete. Screens hook in with UpgradeStep.Add: S5 (suggested
+        /// upgrade, Order 100); an area unlock (S9) should add itself after it.
+        public UpgradeStep UpgradeStep { get; } = new UpgradeStep();
         public IWaveResult Result => waveWaits;
         public WaveScore Score => waveWaits?.Current;
 
