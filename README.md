@@ -51,6 +51,27 @@ zem, takže layout platí pri ľubovoľnom seede a tvare pobrežia. Voda sa men�
 s vlnou (zamknuté) alebo cenu so šípkou (dá sa postaviť). Bunky staveníšť sú rezervované: nevedie cez ne chodník,
 nestojí na nich mólo ani hostia.
 
+#### Odomknutie zóny (S9 New Area Available)
+
+Unlock má dva kroky (`ZoneProgress`): **gate** (dokončená vlna `after_wave`) zónu sprístupní, **Coins** ju kúpia.
+Stavy zóny: `Locked` → `Available` → `Purchased`.
+
+- Po Claim na *Wave Complete* (návrat do `AWAITING_WAVE`) sa S9 otvorí **sama raz** pre každú zónu, ktorej gate
+  práve padol. Ak ich je viac, idú po jednej. Bod spustenia je označený `S9 TRIGGER (track B)` v `AreaUnlockPresenter`.
+- **Later** obrazovku zavrie a stavenisko ostane `Available` (oranžová cena so šípkou). Ťuk naň alebo na kartu
+  zóny v build menu medzi vlnami otvorí S9 znova. Počas vlny sa S9 neotvára.
+- **Build** zaplatí, postaví budovu na stavenisku s chodníkom a pridá `Worker`-a (deficit ostáva 1). Need budovy
+  sa pridá do najbližšej vlny a forecast sa hneď prepočíta. Kým zóna nie je kúpená, jej need sa nespawnuje (WR9).
+- Ak hráčovi chýbajú Coins, S9 ukáže cenu na červeno, koľko chýba, stav *Saving up* a *Got it*. Nikdy nie zašednuté tlačidlo.
+- Need kúpený neskôr, než s ním počíta tabuľka vĺn, debutuje mäkko: v prvej vlne dostane `new_need_debut_ratio`
+  svojho objemu (`ScriptedWavePlanner`).
+- Druhá budova toho istého needu (Sunset Bar, Lagoon Pool) pridá vo wave modeli ďalšiu obsluhu (`WaveBuildings`).
+  Jednotka ide tam, kde je kratší rad, takže miesta sa sčítajú.
+
+Gate a ceny všetkých zón sú v game configu `unlocks` (v2 pridal `sunset_bar` a `lagoon_pool`). Save si pamätá
+najvyššiu dokončenú vlnu (`wavesCompleted`), zóny, ktorým sa S9 už ukázala (`offeredZones`), a needy, ktoré už
+boli vo vlne (`playedNeeds`).
+
 Uloženie si pamätá `siteId` každej budovy (`ResortSave.siteLayoutVersion` = 1). Staršie uloženie z obdobia
 voľného stavania sa pri načítaní presunie na staveniská: každá budova ide na prvé voľné stavenisko svojho typu
 v štartovej alebo odomknutej zóne, unlocky ostanú a chodníky sa vygenerujú znova. Verzia celého savu
@@ -92,8 +113,8 @@ je jeden sheet `ResortEmpire/Sprites/Paths/Path_*.png` (8 × 2 bunky). Sprity sa
 v asete stačí nastaviť `Face Center` (stred plochy v prvej bunke). Každá bunka chodníka si pamätá štýl a level.
 
 **Herný HUD** (`BuildModeHud.GameHud.cs`) podľa predlohy `predloha.html` (návrh v 844×390, v Unity v 2× mierke):
-- spodný bar: doska `Toolbar_Plank` s tlačidlami *Build* (odznak = počet otvorených zón s prázdnym
-  staveniskom, na ktoré má hráč Coins), *Workers* (vysúvací panel potrieb), okrúhle *Start Wave*, *Forecast* (ukáže/skryje kartu vlny)
+- spodný bar: doska `Toolbar_Plank` s tlačidlami *Build* (odznak = počet dostupných zón, na ktoré má hráč
+  Coins), *Workers* (vysúvací panel potrieb), okrúhle *Start Wave*, *Forecast* (ukáže/skryje kartu vlny)
   a *Settings*,
 - karta *Next wave* vpravo hore: počet hostí a potreby. Potreba, ktorú predošlá vlna nemala, má štítok *NEW*,
 - vľavo hore mince (+), energia a hodnota resortu. Nahrádzajú dosku `HomeScreenController`.
@@ -107,8 +128,7 @@ ostrove (aj cez budovu; ťuk bez ťahania budovu vyberie), stredné tlačidlo kd
 (k kurzoru), šípky / WASD na posun. Kamera neodíde z ostrova.
 
 **Build menu** (tlačidlá *Build* / *Paths* v spodnom paneli) má dve záložky:
-- *Zones*: karty zón ostrova (postavená, cena otvorenej zóny, zámok s vlnou). Ťuk na otvorenú zónu ju zaplatí
-  a postaví budovy na jej staveniskách.
+- *Zones*: karty zón ostrova (postavená, cena dostupnej zóny, zámok s vlnou). Ťuk na dostupnú zónu otvorí S9.
 - *Paths*: editor chodníkov s nástrojmi Draw / Upgrade / Restyle / Erase, kartami štýlov, panelom
   levelov a tlačidlami X (vráti všetky zmeny) a Done (zaplatí nové a zmenené dlaždice). Kým editor nie je
   potvrdený, zmeny sa neukladajú.

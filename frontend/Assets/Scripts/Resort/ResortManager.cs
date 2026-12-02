@@ -63,6 +63,55 @@ namespace ResortIsland.Resort
         /// A building was built on a site, or a zone was unlocked: site markers and menus refresh.
         public event Action SitesChanged;
 
+        /// The highest wave the player has completed (saved): the gates of the zones are checked against it.
+        public int WavesCompleted { get; private set; }
+        /// Zones whose S9 already opened by itself (saved).
+        public IReadOnlyCollection<string> OfferedZones => offeredZones;
+        private readonly HashSet<string> offeredZones = new HashSet<string>();
+        private readonly HashSet<string> playedNeeds = new HashSet<string>();
+
+        public void RecordWaveCompleted(int wave)
+        {
+            if (wave <= WavesCompleted) return;
+            WavesCompleted = wave;
+            SaveGame();
+            SitesChanged?.Invoke();
+        }
+
+        public void MarkOffered(string zoneId)
+        {
+            if (!string.IsNullOrEmpty(zoneId) && offeredZones.Add(zoneId)) SaveGame();
+        }
+
+        /// The needs a wave just brought were played: from now on they are no new needs.
+        public void RecordPlayedNeeds(IEnumerable<string> needIds)
+        {
+            bool changed = false;
+            foreach (string id in needIds)
+                if (!string.IsNullOrEmpty(id)) changed |= playedNeeds.Add(id);
+            if (changed) SaveGame();
+        }
+
+        public bool WasNeedPlayed(string needId) => playedNeeds.Contains(needId);
+
+        /// Needs the resort has a building for: only these spawn in a wave (WR9).
+        public IEnumerable<string> ActiveNeedIds()
+        {
+            var result = new HashSet<string>();
+            foreach (PlacedBuilding b in buildings)
+                if (b != null && b.Config != null && b.Config.ServedNeed != null) result.Add(b.Config.ServedNeed.Id);
+            return result;
+        }
+
+        /// How many buildings serve the need (a second bar or pool adds seats to it).
+        public int CountServing(string needId)
+        {
+            int count = 0;
+            foreach (PlacedBuilding b in buildings)
+                if (b != null && b.Config != null && b.Config.ServedNeed != null && b.Config.ServedNeed.Id == needId) count++;
+            return count;
+        }
+
         // The map used to have its own file; it now lives in the shared save (SaveStore). A legacy file is imported once.
         private string LegacySavePath => Path.Combine(Application.persistentDataPath, "resort_save.json");
         public string BuildingLayoutSavePath => Path.Combine(Application.persistentDataPath, "building_layout.json");
@@ -230,15 +279,15 @@ namespace ResortIsland.Resort
         private PlacedBuilding PlaceOnSite(BuildingSite site)
             => PlaceBuilding(site.Building, site.Origin, site.Rotation, false, site.Id);
 
-        /// Starting zones are always built: a new game, or a save that lacks one of their buildings.
+        /// Open zones are always built: the starting zones and the zones the player bought (buying a zone builds
+        /// it). Runs for a new game and for a save that lacks one of their buildings.
         private void BuildStartingSites()
         {
             if (layout == null) return;
             foreach (BuildingSite site in layout.Sites)
             {
                 if (site == null || site.Building == null || IsSiteBuilt(site)) continue;
-                IslandZone zone = layout.ZoneOf(site);
-                if (zone != null && zone.IsStarting) PlaceOnSite(site);
+                if (IsZoneUnlocked(layout.ZoneOf(site))) PlaceOnSite(site);
             }
         }
 
@@ -468,6 +517,9 @@ namespace ResortIsland.Resort
         {
             ClearWorld();
             Unlocks.Reset();
+            WavesCompleted = 0;
+            offeredZones.Clear();
+            playedNeeds.Clear();
 
             // the starting zones of the island layout (ResortStartConfig.StartingBuildings are not used any more)
             BuildStartingSites();
@@ -505,6 +557,9 @@ namespace ResortIsland.Resort
             }
             save.buildingVersion = BuildingVersion;
             save.siteLayoutVersion = SiteLayoutVersion;
+            save.wavesCompleted = WavesCompleted;
+            save.offeredZones.AddRange(offeredZones);
+            save.playedNeeds.AddRange(playedNeeds);
             save.unlocks.AddRange(Unlocks.All);
 
             save.pathsGenerated = pathsGenerated;
@@ -719,6 +774,11 @@ namespace ResortIsland.Resort
 
             ClearWorld();
             Unlocks.Load(save.unlocks);
+            WavesCompleted = Mathf.Max(0, save.wavesCompleted);
+            offeredZones.Clear();
+            if (save.offeredZones != null) offeredZones.UnionWith(save.offeredZones);
+            playedNeeds.Clear();
+            if (save.playedNeeds != null) playedNeeds.UnionWith(save.playedNeeds);
 
             // index = position in save.buildings (path owners refer to it), null = skipped
             var loaded = new List<PlacedBuilding>();
@@ -915,21 +975,6 @@ namespace ResortIsland.Resort
                     assigned.Add(building);
                     break;
                 }
-            }
-        }
-
-        /// Fills <paramref name="needIds"/> with the needs served by buildings that have a Worker assigned.
-        public void CollectStaffedNeeds(HashSet<string> needIds)
-        {
-            if (needIds == null) return;
-            needIds.Clear();
-            foreach (GameObject workerObject in workers)
-            {
-                if (workerObject == null) continue;
-                WorkerAI worker = workerObject.GetComponent<WorkerAI>();
-                PlacedBuilding building = worker != null ? worker.AssignedBuilding : null;
-                if (building == null || building.Config == null || building.Config.ServedNeed == null) continue;
-                needIds.Add(building.Config.ServedNeed.Id);
             }
         }
 

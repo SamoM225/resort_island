@@ -178,17 +178,17 @@ namespace ResortIsland.Tests
         }
 
         [Test]
-        public void WaveBuildings_SetSeats_ChangesOnlyThatNeed()
+        public void WaveBuildings_UpgradedSeats_ChangeOnlyThatNeed()
         {
             WaveBuildings buildings = WaveBuildings.From(configs);
 
-            buildings.SetSeats("drinks", 7);
+            buildings.SetBuildingState("drinks", 0, 7, staffed: true);
 
             Assert.AreEqual(7, buildings.SeatsOf("drinks"));
             Assert.AreEqual(3, buildings.SeatsOf("food"));
             Assert.IsTrue(buildings.Serves("relax"));
             Assert.IsFalse(buildings.Serves("spa"));
-            Assert.Throws<ArgumentException>(() => buildings.SetSeats("spa", 5));
+            Assert.Throws<ArgumentException>(() => buildings.SeatsOf("spa"));
         }
     }
 }

@@ -142,14 +142,14 @@ namespace ResortIsland.UI
             if (toast.gameObject.activeSelf && Time.unscaledTime > toastUntil) toast.gameObject.SetActive(false);
         }
 
-        // open zones with an empty site the player can pay for now
+        // zones the player can buy now and pay for
         private int NewBuildingCount()
         {
             if (resort.Layout == null) return 0;
             int coins = economy != null ? economy.Coins : int.MaxValue;
             int count = 0;
             foreach (IslandZone zone in resort.Layout.Zones)
-                if (zone != null && resort.IsZoneUnlocked(zone) && EmptySites(zone) > 0 &&
+                if (zone != null && EmptySites(zone) > 0 && IsZoneAvailable(zone) &&
                     ZoneTerms.Cost(zone, GameConfigService.Current) <= coins)
                     count++;
             return count;

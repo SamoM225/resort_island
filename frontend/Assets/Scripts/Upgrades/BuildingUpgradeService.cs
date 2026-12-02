@@ -11,7 +11,8 @@ using ResortIsland.Waves;
 namespace ResortIsland.Upgrades
 {
     /// Building upgrades Lv1 → Lv3 between waves: pays the Coins, raises the level of the placed building
-    /// (sprite + seats), gives the wave simulation and the guest occupancy the new seats and saves the map.
+    /// (sprite + seats), gives the guest occupancy the new seats and saves the map. The wave simulation
+    /// picks up the level on its own (WaveController.SyncBuildingStates).
     /// Added at runtime next to the ResortManager, so the scene needs no change.
     public class BuildingUpgradeService : MonoBehaviour
     {
@@ -156,10 +157,7 @@ namespace ResortIsland.Upgrades
 
             BuildingOccupancy occupancy = building.GetComponent<BuildingOccupancy>();
             if (occupancy != null) occupancy.SetCapacity(seats);
-
-            WaveBuildings wave = waves != null ? waves.Buildings : null;
-            if (wave != null && needByBuilding.TryGetValue(building.Config.Id, out string need) && wave.Serves(need))
-                wave.SetSeats(need, seats);
+            // the wave simulation reads the level of every building itself (WaveController.SyncBuildingStates)
         }
     }
 }
