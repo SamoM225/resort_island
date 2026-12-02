@@ -1,11 +1,11 @@
 {
-    "version": 2,
+    "version": 3,
     "data": {
         "unlocks": [
-            { "id": "pool", "after_wave": 3, "cost": 1200, "building": "pool", "workers_added": 1 },
-            { "id": "bungalows", "after_wave": 6, "cost": 2500, "building": "bungalows", "workers_added": 1 },
-            { "id": "sunset_bar", "after_wave": 5, "cost": 1500, "building": "beachbar", "workers_added": 1 },
-            { "id": "lagoon_pool", "after_wave": 7, "cost": 3000, "building": "pool", "workers_added": 1 }
+            { "id": "pool", "after_wave": 3, "cost": 1200, "resort_value": 1200, "building": "pool", "workers_added": 1 },
+            { "id": "bungalows", "after_wave": 6, "cost": 2500, "resort_value": 2500, "building": "bungalows", "workers_added": 1 },
+            { "id": "sunset_bar", "after_wave": 5, "cost": 1500, "resort_value": 1500, "building": "beachbar", "workers_added": 1 },
+            { "id": "lagoon_pool", "after_wave": 7, "cost": 3000, "resort_value": 3000, "building": "pool", "workers_added": 1 }
         ]
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -161,6 +162,16 @@ namespace ResortIsland.Tests
                 Assert.AreEqual(buildings - 1, WorkerAssignment.RequiredWorkerCount(buildings),
                     zone.Id + " has to bring its worker along.");
             }
+        }
+
+        [Test]
+        public void ResortValue_ComesFromTheUnlocksConfig_ElseThePrice()
+        {
+            GameConfigs configs = GameConfigs.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "Tests/EditMode/Fixtures/configs_response.json")));
+
+            Assert.AreEqual(1200, ZoneTerms.ResortValue(Zone("pool_terrace"), configs));
+            Assert.AreEqual(0, ZoneTerms.ResortValue(Zone("lobby"), configs), "A starting zone adds nothing.");
+            Assert.AreEqual(Zone("pool_terrace").Cost, ZoneTerms.ResortValue(Zone("pool_terrace"), null));
         }
 
         // ---- S9 ------------------------------------------------------------------------------

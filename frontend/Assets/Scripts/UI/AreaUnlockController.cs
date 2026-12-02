@@ -101,6 +101,7 @@ namespace ResortIsland.UI
             bool built = false;
             foreach (BuildingSite site in resort.Layout.SitesIn(zone.Id))
                 built |= resort.TryBuildOnSite(site);
+            if (built && economy != null) economy.AddResortValue(ZoneTerms.ResortValue(zone, GameConfigService.Current));
             if (waves != null) waves.RefreshPlan();
             return built;
         }
