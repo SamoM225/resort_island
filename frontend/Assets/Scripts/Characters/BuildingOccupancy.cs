@@ -18,6 +18,12 @@ namespace ResortIsland.Characters
             capacity = config != null ? config.Capacity : 1;
         }
 
+        /// Seats after an upgrade; guests already inside stay.
+        public void SetCapacity(int seats)
+        {
+            capacity = Mathf.Max(1, seats);
+        }
+
         public bool TryOccupy(GuestAI guest)
         {
             if (guest == null || occupants.Count >= capacity) return false;

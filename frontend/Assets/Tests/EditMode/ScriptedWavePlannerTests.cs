@@ -54,6 +54,36 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void Plan_AsksForTheActiveNeedsEveryTime_SoABoughtZoneJoinsTheNextWave()
+        {
+            var active = new System.Collections.Generic.List<string> { "rooms", "food", "drinks" };
+            var planner = new ScriptedWavePlanner(configs.Waves, () => active);
+
+            Assert.AreEqual("rooms 16, drinks 18, food 14", Describe(planner.Plan(4)), "Relax must not spawn before the pool is bought (WR9).");
+            active.Add("relax");
+            Assert.AreEqual("rooms 16, drinks 18, food 14, relax 8", Describe(planner.Plan(4)));
+        }
+
+        [Test]
+        public void Plan_LateDebut_GetsTheDebutShareOfItsVolume()
+        {
+            var planner = new ScriptedWavePlanner(configs.Waves, () => new[] { "rooms", "food", "drinks", "relax" },
+                needId => needId == "relax", 0.5f);
+
+            // the pool bought after wave 5 instead of wave 3: relax would come in at 20 in wave 6
+            Assert.AreEqual("rooms 25, drinks 28, food 22, relax 10", Describe(planner.Plan(6)));
+        }
+
+        [Test]
+        public void Plan_DebutPlannedByTheTable_StaysAsTheTableHasIt()
+        {
+            var planner = new ScriptedWavePlanner(configs.Waves, () => new[] { "rooms", "food", "drinks", "relax" },
+                needId => needId == "relax", 0.5f);
+
+            Assert.AreEqual("rooms 16, drinks 18, food 14, relax 8", Describe(planner.Plan(4)));
+        }
+
+        [Test]
         public void Plan_WaveOutsideTable_IsNull()
         {
             Assert.IsNull(PlannerWith("rooms").Plan(9));

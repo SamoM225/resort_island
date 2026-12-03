@@ -13,6 +13,7 @@ namespace ResortIsland.Waves
         private readonly Func<IWaveResult, int> coinReward;
         private readonly Action<int> addCoins;
         private readonly IWaveCompleteView view;
+        private readonly UpgradeStep upgradeStep;
 
         private bool isShown;
         private int pendingCoins;
@@ -23,8 +24,11 @@ namespace ResortIsland.Waves
             Func<IWaveResult> resultProvider,
             Func<IWaveResult, int> coinReward,
             Action<int> addCoins,
-            IWaveCompleteView view)
+            IWaveCompleteView view,
+            UpgradeStep upgradeStep = null)
         {
+            // null = no screens in the UPGRADE step: Claim goes straight on to AWAITING_WAVE
+            this.upgradeStep = upgradeStep;
             this.state = state ?? throw new ArgumentNullException(nameof(state));
             this.transitions = transitions ?? throw new ArgumentNullException(nameof(transitions));
             this.resultProvider = resultProvider ?? throw new ArgumentNullException(nameof(resultProvider));
@@ -69,11 +73,14 @@ namespace ResortIsland.Waves
             }
 
             int stars = Math.Clamp(result.Rating, 1, MaxStars);
-            int percent = (int)Math.Round(Math.Clamp(result.Satisfaction, 0f, 1f) * 100f);
+            bool perfect = result.Rating == WaveRating.Perfect;
+
+            int percent = (int)Math.Round(Math.Clamp(result.Satisfaction, 0f, 100f), MidpointRounding.AwayFromZero);
+
             pendingCoins = Math.Max(0, coinReward(result));
 
             isShown = true;
-            view.Show(stars, stars == MaxStars, percent, pendingCoins);
+            view.Show(stars, perfect, percent, pendingCoins);
         }
 
         private void OnClaimed()
@@ -85,8 +92,14 @@ namespace ResortIsland.Waves
             addCoins(pendingCoins);
             view.Hide();
 
-            transitions.TryTransitionTo(GameState.Upgrade);
-            transitions.TryTransitionTo(GameState.AwaitingWave);
+            if (!transitions.TryTransitionTo(GameState.Upgrade))
+                return;
+
+            // S5 (suggested upgrade) and later screens such as S9 run in the UPGRADE step
+            if (upgradeStep != null)
+                upgradeStep.Run(() => transitions.TryTransitionTo(GameState.AwaitingWave));
+            else
+                transitions.TryTransitionTo(GameState.AwaitingWave);
         }
     }
 }

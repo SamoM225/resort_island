@@ -123,12 +123,12 @@ TextureImporter:
       name: BeachBar_Lv1_R0
       rect:
         serializedVersion: 2
-        x: 2
-        y: 454
-        width: 330
-        height: 223
+        x: 4
+        y: 680
+        width: 347
+        height: 249
       alignment: 9
-      pivot: {x: 0.406061, y: 0.313901}
+      pivot: {x: 0.420750, y: 0.337350}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -145,12 +145,12 @@ TextureImporter:
       name: BeachBar_Lv1_R1
       rect:
         serializedVersion: 2
-        x: 336
-        y: 454
-        width: 330
-        height: 211
+        x: 381
+        y: 680
+        width: 347
+        height: 249
       alignment: 9
-      pivot: {x: 0.406061, y: 0.331754}
+      pivot: {x: 0.420750, y: 0.337350}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -167,12 +167,12 @@ TextureImporter:
       name: BeachBar_Lv1_R2
       rect:
         serializedVersion: 2
-        x: 682
-        y: 454
-        width: 306
-        height: 211
+        x: 758
+        y: 680
+        width: 347
+        height: 249
       alignment: 9
-      pivot: {x: 0.437908, y: 0.331754}
+      pivot: {x: 0.420750, y: 0.337350}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -189,12 +189,12 @@ TextureImporter:
       name: BeachBar_Lv1_R3
       rect:
         serializedVersion: 2
-        x: 1016
-        y: 454
-        width: 306
-        height: 223
+        x: 1135
+        y: 680
+        width: 347
+        height: 249
       alignment: 9
-      pivot: {x: 0.437908, y: 0.313901}
+      pivot: {x: 0.420750, y: 0.337350}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -211,12 +211,12 @@ TextureImporter:
       name: BeachBar_Lv2_R0
       rect:
         serializedVersion: 2
-        x: 2
-        y: 227
-        width: 330
-        height: 223
+        x: 4
+        y: 359
+        width: 361
+        height: 317
       alignment: 9
-      pivot: {x: 0.406061, y: 0.313901}
+      pivot: {x: 0.415510, y: 0.274450}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -233,12 +233,12 @@ TextureImporter:
       name: BeachBar_Lv2_R1
       rect:
         serializedVersion: 2
-        x: 336
-        y: 227
-        width: 330
-        height: 211
+        x: 381
+        y: 359
+        width: 361
+        height: 317
       alignment: 9
-      pivot: {x: 0.406061, y: 0.331754}
+      pivot: {x: 0.415510, y: 0.274450}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -255,12 +255,12 @@ TextureImporter:
       name: BeachBar_Lv2_R2
       rect:
         serializedVersion: 2
-        x: 682
-        y: 227
-        width: 306
-        height: 211
+        x: 758
+        y: 359
+        width: 361
+        height: 313
       alignment: 9
-      pivot: {x: 0.437908, y: 0.331754}
+      pivot: {x: 0.415510, y: 0.277960}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -277,12 +277,12 @@ TextureImporter:
       name: BeachBar_Lv2_R3
       rect:
         serializedVersion: 2
-        x: 1016
-        y: 227
-        width: 306
-        height: 223
+        x: 1135
+        y: 359
+        width: 361
+        height: 313
       alignment: 9
-      pivot: {x: 0.437908, y: 0.313901}
+      pivot: {x: 0.415510, y: 0.277960}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -299,12 +299,12 @@ TextureImporter:
       name: BeachBar_Lv3_R0
       rect:
         serializedVersion: 2
-        x: 2
-        y: 0
-        width: 330
-        height: 223
+        x: 4
+        y: 4
+        width: 373
+        height: 351
       alignment: 9
-      pivot: {x: 0.406061, y: 0.313901}
+      pivot: {x: 0.412870, y: 0.256410}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -321,12 +321,12 @@ TextureImporter:
       name: BeachBar_Lv3_R1
       rect:
         serializedVersion: 2
-        x: 336
-        y: 0
-        width: 330
-        height: 211
+        x: 381
+        y: 4
+        width: 373
+        height: 351
       alignment: 9
-      pivot: {x: 0.406061, y: 0.331754}
+      pivot: {x: 0.412870, y: 0.256410}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -343,12 +343,12 @@ TextureImporter:
       name: BeachBar_Lv3_R2
       rect:
         serializedVersion: 2
-        x: 682
-        y: 0
-        width: 306
-        height: 211
+        x: 758
+        y: 4
+        width: 373
+        height: 345
       alignment: 9
-      pivot: {x: 0.437908, y: 0.331754}
+      pivot: {x: 0.412870, y: 0.260870}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -365,12 +365,12 @@ TextureImporter:
       name: BeachBar_Lv3_R3
       rect:
         serializedVersion: 2
-        x: 1016
-        y: 0
-        width: 306
-        height: 223
+        x: 1135
+        y: 4
+        width: 373
+        height: 345
       alignment: 9
-      pivot: {x: 0.437908, y: 0.313901}
+      pivot: {x: 0.412870, y: 0.260870}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []

@@ -8,17 +8,20 @@
                     {
                         "level": 1,
                         "capacity": 3,
-                        "upgrade_cost": 0
+                        "upgrade_cost": 0,
+                        "resort_value": 0
                     },
                     {
                         "level": 2,
                         "capacity": 5,
-                        "upgrade_cost": 500
+                        "upgrade_cost": 500,
+                        "resort_value": 500
                     },
                     {
                         "level": 3,
                         "capacity": 7,
-                        "upgrade_cost": 1200
+                        "upgrade_cost": 1200,
+                        "resort_value": 1200
                     }
                 ],
                 "buildings": [
@@ -89,6 +92,13 @@
             }
         },
         {
+            "key": "graphics",
+            "version": 1,
+            "data": {
+                "target_frame_rate": 30
+            }
+        },
+        {
             "key": "needs",
             "version": 1,
             "data": {
@@ -125,6 +135,7 @@
                         "id": "pool",
                         "after_wave": 3,
                         "cost": 1200,
+                        "resort_value": 1200,
                         "building": "pool",
                         "workers_added": 1
                     },
@@ -132,6 +143,7 @@
                         "id": "bungalows",
                         "after_wave": 6,
                         "cost": 2500,
+                        "resort_value": 2500,
                         "building": "bungalows",
                         "workers_added": 1
                     }

@@ -85,9 +85,122 @@ namespace ResortIsland.Tests
         }
 
         [Test]
-        public void Need_HasOneBuilding()
+        public void SecondBuildingOfANeed_TakesTheUnitsTheFirstHasNoSeatFor()
         {
-            Assert.Throws<ArgumentException>(() => new WaveBuildings(new[] { OneSeat("drinks"), OneSeat("drinks") }));
+            WaveBuildings buildings = new WaveBuildings(new[] { OneSeat("drinks"), OneSeat("drinks") });
+
+            buildings.Arrive("drinks");
+            buildings.Arrive("drinks");
+
+            Assert.IsTrue(buildings.Queues.All(queue => queue.Seated == 1 && queue.Waiting == 0),
+                "Two one-seat bars should seat two guests at once.");
+        }
+
+        [Test]
+        public void SetCount_AddsTheBuildingsAZoneBrings()
+        {
+            WaveBuildings buildings = WaveBuildings.From(configs);
+
+            buildings.SetCount("drinks", 2);
+
+            Assert.AreEqual(2, buildings.CountFor("drinks"));
+            Assert.AreEqual(6, buildings.Queues.Where(queue => queue.NeedId == "drinks").Sum(queue => queue.Seats));
+            for (int i = 0; i < 6; i++) buildings.Arrive("drinks");
+            Assert.AreEqual(0, buildings.Queues.Sum(queue => queue.Waiting), "Six guests fit on the seats of two bars.");
+        }
+
+        [Test]
+        public void SetCount_KeepsOneBuilding_AndCannotGrowWithoutAFactory()
+        {
+            WaveBuildings fromConfigs = WaveBuildings.From(configs);
+            fromConfigs.SetCount("drinks", 0);
+            Assert.AreEqual(1, fromConfigs.CountFor("drinks"));
+
+            WaveBuildings fixedSet = new WaveBuildings(new[] { OneSeat("drinks") });
+            Assert.Throws<InvalidOperationException>(() => fixedSet.SetCount("drinks", 2));
+        }
+
+        [Test]
+        public void SetBuildingState_StaffsOnlyThatBuilding()
+        {
+            BuildingService bar = OneSeat("drinks");
+            BuildingService restaurant = OneSeat("food");
+            WaveBuildings buildings = new WaveBuildings(new[] { bar, restaurant });
+
+            buildings.SetBuildingState("drinks", 0, 0, staffed: false);
+            buildings.SetBuildingState("food", 0, 0, staffed: true);
+
+            Assert.IsFalse(bar.Staffed);
+            Assert.IsTrue(restaurant.Staffed);
+        }
+
+        [Test]
+        public void SetBuildingState_SecondBarIsStaffedOnItsOwn()
+        {
+            BuildingService firstBar = OneSeat("drinks");
+            BuildingService secondBar = OneSeat("drinks");
+            WaveBuildings buildings = new WaveBuildings(new[] { firstBar, secondBar });
+
+            buildings.SetBuildingState("drinks", 0, 0, staffed: true);
+            buildings.SetBuildingState("drinks", 1, 0, staffed: false);
+
+            Assert.IsTrue(buildings.IsStaffed("drinks", 0));
+            Assert.IsFalse(buildings.IsStaffed("drinks", 1), "A Worker at one bar must not speed up the other bar.");
+        }
+
+        [Test]
+        public void SetBuildingState_EmptyBuildingServesSlower()
+        {
+            BuildingService bar = OneSeat("drinks");
+            BuildingService restaurant = OneSeat("food");
+            WaveBuildings buildings = new WaveBuildings(new[] { bar, restaurant });
+            buildings.SetBuildingState("drinks", 0, 0, staffed: false);
+            buildings.SetBuildingState("food", 0, 0, staffed: true);
+            buildings.Arrive("drinks");
+            buildings.Arrive("food");
+
+            buildings.Tick(12.0);
+
+            Assert.IsTrue(restaurant.IsClear, "The staffed building serves a guest in service_time.");
+            Assert.AreEqual(1, bar.Seated, "The empty building is still serving at utilization_empty.");
+        }
+
+        [Test]
+        public void SetBuildingState_WorkerMoveSpeedsUpSeatedGuestAtOnce()
+        {
+            BuildingService bar = OneSeat("drinks");
+            WaveBuildings buildings = new WaveBuildings(new[] { bar });
+            buildings.SetBuildingState("drinks", 0, 0, staffed: false);
+            buildings.Arrive("drinks");
+            buildings.Tick(6.0);
+
+            buildings.SetBuildingState("drinks", 0, 0, staffed: true);
+            buildings.Tick(10.5);
+
+            Assert.IsTrue(bar.IsClear, "After the move the seated guest finishes at full speed, not at utilization_empty.");
+        }
+
+        [Test]
+        public void SetBuildingState_GivesThatBuildingItsLevelSeats()
+        {
+            WaveBuildings buildings = WaveBuildings.From(configs);
+            buildings.SetCount("drinks", 2);
+
+            buildings.SetBuildingState("drinks", 1, 7, staffed: true);
+
+            Assert.AreEqual(3, buildings.SeatsOf("drinks", 0));
+            Assert.AreEqual(7, buildings.SeatsOf("drinks", 1));
+            Assert.AreEqual(3, buildings.SeatsOf("food"));
+        }
+
+        [Test]
+        public void SetBuildingState_IgnoresABuildingTheModelHasNotYet()
+        {
+            WaveBuildings buildings = new WaveBuildings(new[] { OneSeat("drinks") });
+
+            Assert.DoesNotThrow(() => buildings.SetBuildingState("drinks", 1, 5, staffed: true));
+            Assert.DoesNotThrow(() => buildings.SetBuildingState("spa", 0, 5, staffed: true));
+            Assert.AreEqual(1, buildings.CountFor("drinks"));
         }
     }
 }

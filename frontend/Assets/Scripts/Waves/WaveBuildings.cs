@@ -5,43 +5,118 @@ using ResortIsland.Config;
 
 namespace ResortIsland.Waves
 {
+    /// The service model of every building in the wave, grouped by the need they serve. A need can be served
+    /// by more than one building (a second bar or pool from an island zone): a unit goes to the one where it
+    /// waits least, so their seats add up.
     public class WaveBuildings
     {
         private const int StartLevel = 1;
 
-        private readonly Dictionary<string, BuildingService> byNeed = new Dictionary<string, BuildingService>();
+        private readonly Dictionary<string, List<BuildingService>> byNeed = new Dictionary<string, List<BuildingService>>();
+        private readonly Func<string, BuildingService> create;
 
-        public WaveBuildings(IEnumerable<BuildingService> buildings)
+        /// create: makes another building for a need (SetCount); null = the count cannot grow.
+        public WaveBuildings(IEnumerable<BuildingService> buildings, Func<string, BuildingService> create = null)
         {
             if (buildings == null)
                 throw new ArgumentNullException(nameof(buildings));
 
+            this.create = create;
             foreach (BuildingService building in buildings)
-            {
-                if (byNeed.ContainsKey(building.NeedId))
-                    throw new ArgumentException($"Need \"{building.NeedId}\" has more than one building.", nameof(buildings));
-
-                byNeed.Add(building.NeedId, building);
-                building.UnitSeated += wait => UnitSeated?.Invoke(building.NeedId, wait);
-            }
+                Add(building);
         }
 
         public event Action<string, double> UnitSeated;
+        public event Action<string> UnitArrived;
+        public event Action<string> UnitServed;
 
-        public IEnumerable<IBuildingQueue> Queues => byNeed.Values;
+        public IEnumerable<IBuildingQueue> Queues => byNeed.Values.SelectMany(list => list);
+
+        public int CountFor(string needId) => needId != null && byNeed.TryGetValue(needId, out var list) ? list.Count : 0;
 
         public void Arrive(string needId)
         {
-            if (needId == null || !byNeed.TryGetValue(needId, out BuildingService building))
+            if (needId == null || !byNeed.TryGetValue(needId, out List<BuildingService> list) || list.Count == 0)
                 throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
 
-            building.Arrive();
+            // the shortest queue, then the most free seats; the first building on a tie
+            BuildingService best = list[0];
+            foreach (BuildingService building in list)
+                if (building.Waiting < best.Waiting ||
+                    (building.Waiting == best.Waiting && building.Seats - building.Seated > best.Seats - best.Seated))
+                    best = building;
+            best.Arrive();
+            UnitArrived?.Invoke(needId);
+        }
+
+        public int WaitingFor(string needId)
+            => needId != null && byNeed.TryGetValue(needId, out List<BuildingService> list) ? list.Sum(building => building.Waiting) : 0;
+
+        public bool Serves(string needId) => CountFor(needId) > 0;
+
+        /// Seats of the index-th building that serves the need.
+        public int SeatsOf(string needId, int index = 0) => Building(needId, index).Seats;
+
+        public bool IsStaffed(string needId, int index = 0) => Building(needId, index).Staffed;
+
+        /// Copies one placed building into the model: its seats (level; 0 = keep them) and whether a Worker
+        /// stands there. Takes effect at once, also for guests already being served. A building the model does
+        /// not have yet (bought after the wave model was synced, SetCount) is ignored until the next wave.
+        public void SetBuildingState(string needId, int index, int seats, bool staffed)
+        {
+            if (needId == null || index < 0 || !byNeed.TryGetValue(needId, out List<BuildingService> list) || index >= list.Count)
+                return;
+
+            BuildingService building = list[index];
+            if (seats > 0 && seats != building.Seats)
+                building.SetSeats(seats);
+            building.Staffed = staffed;
+        }
+
+        private BuildingService Building(string needId, int index)
+        {
+            if (needId == null || !byNeed.TryGetValue(needId, out List<BuildingService> list) || index < 0 || index >= list.Count)
+                throw new ArgumentException($"Need \"{needId}\" has no building number {index}.", nameof(needId));
+
+            return list[index];
         }
 
         public void Tick(double seconds)
         {
-            foreach (BuildingService building in byNeed.Values)
-                building.Tick(seconds);
+            foreach (List<BuildingService> list in byNeed.Values)
+                foreach (BuildingService building in list)
+                    building.Tick(seconds);
+        }
+
+        /// Makes as many buildings serve the need as the resort has (between waves, when every queue is clear).
+        /// A need keeps at least one building. Busy buildings are never removed.
+        public void SetCount(string needId, int count)
+        {
+            if (string.IsNullOrEmpty(needId))
+                throw new ArgumentException("A building serves one need.", nameof(needId));
+
+            count = Math.Max(1, count);
+            if (!byNeed.TryGetValue(needId, out List<BuildingService> list))
+                list = new List<BuildingService>();
+
+            while (list.Count < count)
+            {
+                if (create == null)
+                    throw new InvalidOperationException("These wave buildings cannot add a building.");
+                Add(create(needId));
+                list = byNeed[needId];
+            }
+            for (int i = list.Count - 1; i >= 0 && list.Count > count; i--)
+                if (list[i].IsClear) list.RemoveAt(i);
+        }
+
+        private void Add(BuildingService building)
+        {
+            if (!byNeed.TryGetValue(building.NeedId, out List<BuildingService> list))
+                byNeed[building.NeedId] = list = new List<BuildingService>();
+            list.Add(building);
+            building.UnitSeated += wait => UnitSeated?.Invoke(building.NeedId, wait);
+            building.UnitServed += () => UnitServed?.Invoke(building.NeedId);
         }
 
         public static WaveBuildings From(GameConfigs configs)
@@ -51,7 +126,8 @@ namespace ResortIsland.Waves
 
             int seats = BuildingSeats.For(configs.Buildings, StartLevel);
             ServiceRules rules = ServiceRules.From(configs.WaveSystem);
-            return new WaveBuildings(configs.Buildings.Buildings.Select(building => new BuildingService(building.Need, seats, rules)));
+            BuildingService Create(string needId) => new BuildingService(needId, seats, rules);
+            return new WaveBuildings(configs.Buildings.Buildings.Select(building => building.Need).Distinct().Select(Create), Create);
         }
     }
 }
