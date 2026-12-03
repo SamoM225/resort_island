@@ -16,7 +16,6 @@ MonoBehaviour:
   displayName: Bungalovy
   servedNeed: {fileID: 11400000, guid: f6083a4c5cef4293d4e5f60718293a45, type: 2}
   unlockId: bungalows
-  maxCount: 3
   footprint: {x: 3, y: 3}
   preferShore: 0
   prefab: {fileID: 5830224953786231021, guid: b2d4f6081a3c4e5f9a0b1c2d3e4f5a61, type: 3}
@@ -26,3 +25,16 @@ MonoBehaviour:
   - {fileID: 983725060537185651, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
   - {fileID: 36775431820047871, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
   - {fileID: 602006660515280376, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  levelSprites:
+  - {fileID: 195415344566814128, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 983725060537185651, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 36775431820047871, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 602006660515280376, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 1052280213305730539, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 120769027963569479, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 261094045540820311, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 284223750798149087, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 139600753527911762, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 44489768691746092, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 1866503163696625, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}
+  - {fileID: 791704962486236506, guid: 8426d2e96ab7578b8989b97f30501df2, type: 3}

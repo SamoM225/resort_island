@@ -15,7 +15,6 @@ MonoBehaviour:
   id: beachbar
   displayName: "Pl\xE1\u017Eov\xFD bar"
   servedNeed: {fileID: 11400000, guid: 1dd2397fa4beb18439ce47103671cee5, type: 2}
-  maxCount: 3
   footprint: {x: 2, y: 2}
   preferShore: 1
   prefab: {fileID: 1897786383352521886, guid: 80046c0dd5069854b99e29b1394b0149, type: 3}
@@ -25,3 +24,16 @@ MonoBehaviour:
   - {fileID: 108684096585577748, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
   - {fileID: 815390192752387425, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
   - {fileID: 162219115402069494, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  levelSprites:
+  - {fileID: 140108303254705489, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 108684096585577748, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 815390192752387425, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 162219115402069494, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 367223121088578951, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 257249103566472450, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 337850696111674766, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 309075559637542350, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 150701647288071427, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 82030284254270896, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 635867583138559264, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}
+  - {fileID: 813472563445814536, guid: adbf0ef3db665cc78cfd473f4bac1e0f, type: 3}

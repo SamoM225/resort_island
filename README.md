@@ -22,25 +22,68 @@ coordinates are accepted by the `TryGetTile(Vector3Int, ...)` overload. `GroundH
 surface height above water (sand 0.0735, grass 0.147); `ResortManager.CellToWorld` adds it to buildings.
 
 Buildings use `BuildingConfig.Footprint` (Reception, Restaurant, Pool, Bungalows 3×3; Beach bar 2×2) and
-occupy every cell of it. On a new game `ResortManager` asks `IslandGenerator.TryFindSite` for a spot:
-inland nearest to the island centre, or on the beach for buildings with `Prefer Shore`. Starting
-buildings come from `ResortStartConfig` (`Auto Place` falls back to the configured cell). A save whose
-buildings do not fit the generated island is discarded and a new game starts.
+occupy every cell of it.
+
+### Ostrov so zónami a staveniskami
+
+Ostrov má 48 × 48 buniek. Budovy sa **nestavajú voľne**, stoja na **staveniskách** z
+`frontend/Assets/Resources/IslandLayout.asset` (`IslandLayout`):
+
+- **Zóna** (`IslandZone`): oblasť, ktorá sa otvára naraz. Štartová zóna nemá `Unlock Id`. Ostatné majú
+  `Unlock Id` (to isté id ako v game configu `unlocks`), gate `After Wave` a cenu `Cost`. Gate a cenu berie hra
+  z configu `unlocks`, ak ho má, inak z layoutu (`ZoneTerms`). Všetky čísla sú TUNING.
+- **Stavenisko** (`BuildingSite`): budova, zóna, origin footprintu (centrované súradnice Gridu) a rotácia.
+  Vchod má smerovať k námestiu.
+- **Námestie** (`Plaza Center`, `Plaza Radius`): stred, z ktorého vedú chodníky.
+
+| Zóna | Budova (stavenisko) | Gate | Cena |
+| --- | --- | --- | --- |
+| Lobby Square | Recepcia, Reštaurácia | štart | — |
+| Sunny Beach | Plážový bar | štart | — |
+| Pool Terrace | Bazén | po vlne 3 | 1 200 |
+| Sunset Bar | druhý Plážový bar | po vlne 5 | 1 500 |
+| Ocean Cove | Bungalovy | po vlne 6 | 2 500 |
+| Lagoon Pool | druhý Bazén | po vlne 7 | 3 000 |
+
+`IslandGenerator` zmení každú bunku námestia a staveniska (aj s prstencom okolo, kde je vchod) na stavateľnú
+zem, takže layout platí pri ľubovoľnom seede a tvare pobrežia. Voda sa mení na piesok. Nová hra postaví budovy
+štartových zón. Prázdne stavenisko ukazuje `SitePlots`: sprite `Plot2x2` / `Plot3x3` a nad ním zámok
+s vlnou (zamknuté) alebo cenu so šípkou (dá sa postaviť). Bunky staveníšť sú rezervované: nevedie cez ne chodník,
+nestojí na nich mólo ani hostia.
+
+#### Odomknutie zóny (S9 New Area Available)
+
+Unlock má dva kroky (`ZoneProgress`): **gate** (dokončená vlna `after_wave`) zónu sprístupní, **Coins** ju kúpia.
+Stavy zóny: `Locked` → `Available` → `Purchased`.
+
+- Po Claim na *Wave Complete* (návrat do `AWAITING_WAVE`) sa S9 otvorí **sama raz** pre každú zónu, ktorej gate
+  práve padol. Ak ich je viac, idú po jednej. Bod spustenia je označený `S9 TRIGGER (track B)` v `AreaUnlockPresenter`.
+- **Later** obrazovku zavrie a stavenisko ostane `Available` (oranžová cena so šípkou). Ťuk naň alebo na kartu
+  zóny v build menu medzi vlnami otvorí S9 znova. Počas vlny sa S9 neotvára.
+- **Build** zaplatí, postaví budovu na stavenisku s chodníkom a pridá `Worker`-a (deficit ostáva 1). Need budovy
+  sa pridá do najbližšej vlny a forecast sa hneď prepočíta. Kým zóna nie je kúpená, jej need sa nespawnuje (WR9).
+- Ak hráčovi chýbajú Coins, S9 ukáže cenu na červeno, koľko chýba, stav *Saving up* a *Got it*. Nikdy nie zašednuté tlačidlo.
+- Need kúpený neskôr, než s ním počíta tabuľka vĺn, debutuje mäkko: v prvej vlne dostane `new_need_debut_ratio`
+  svojho objemu (`ScriptedWavePlanner`).
+- Druhá budova toho istého needu (Sunset Bar, Lagoon Pool) pridá vo wave modeli ďalšiu obsluhu (`WaveBuildings`).
+  Jednotka ide tam, kde je kratší rad, takže miesta sa sčítajú.
+
+Gate a ceny všetkých zón sú v game configu `unlocks` (v2 pridal `sunset_bar` a `lagoon_pool`). Save si pamätá
+najvyššiu dokončenú vlnu (`wavesCompleted`), zóny, ktorým sa S9 už ukázala (`offeredZones`), a needy, ktoré už
+boli vo vlne (`playedNeeds`).
+
+Uloženie si pamätá `siteId` každej budovy (`ResortSave.siteLayoutVersion` = 1). Staršie uloženie z obdobia
+voľného stavania sa pri načítaní presunie na staveniská: každá budova ide na prvé voľné stavenisko svojho typu
+v štartovej alebo odomknutej zóne, unlocky ostanú a chodníky sa vygenerujú znova. Verzia celého savu
+(`SaveData.CurrentVersion`) sa nemenila, pribudli len polia.
 
 ### Natočenie a vchod budov
 
 Budova má rotáciu 0–3 (stĺpce R0–R3 v sheetoch, sprity v `BuildingConfig.Rotation Sprites`) a **vchod**:
 `BuildingConfig.Entrance` je bunka pred dverami v R0 relatívne k originu footprintu, napr. (-1, 1) = stred
 ľavej prednej strany. Pri otáčaní sa prepočíta (`BuildingRotation`): R0 ľavá predná, R1 ľavá zadná, R2 pravá
-zadná, R3 pravá predná strana. Vygenerovaný chodník vedie len k vchodu. Budovu nejde postaviť tak, aby mala
-vchod vo vode alebo pod inou budovou, ani zastavať cudzí vchod. Pri novej hre sa budovy natočia vchodom
-k stredu ostrova.
-
-Pri stavaní a presúvaní sa budova sama natočí vchodom k najbližšiemu chodníku (`ResortManager.AutoRotation`),
-kým ju hráč neotočí ručne: **R**, tlačidlo *Rotate* v build menu (budova, ktorá sa stavia, ťahá alebo je vybraná
-ťuknutím), alebo pravý klik na budovu. Ručné otočenie postavenej budovy je povolené vždy. Ak má potom vchod
-zablokovaný, chodník k nemu nevedie a menu na to upozorní. V build menu náhľad ukáže vchod žltou bunkou
-(červenou, ak je zablokovaný). Mimo build menu sa značky neukazujú.
+zadná, R3 pravá predná strana. Rotáciu určuje stavenisko, hráč budovy neotáča ani nepresúva. Ťuk na budovu
+ju vyberie (a pošle tam vybraného pracovníka), ťuk na prázdne stavenisko vyvolá `BuildingPlacer.SiteTapped`.
 
 Postavičky (`CharacterWander`) chodia po chodníkoch od vchodu k vchodu, vojdú dverami dnu, chvíľu ostanú a vyjdú.
 Mimo chodníka idú len tam, kam chodník nevedie.
@@ -48,28 +91,31 @@ Mimo chodníka idú len tam, kam chodník nevedie.
 ### Chodníky
 
 `PathNetwork` (`frontend/Assets/Scripts/Resort/PathNetwork.cs`) drží bunky chodníkov troch druhov:
-**Main** (bunka pristátia mola, hlavný chodník, nedá sa zmazať ani zastavať), **Auto** (vygenerovaný pre
-konkrétnu budovu) a **Manual** (postavený hráčom). Každá budova sa napojí na najbližší chodník spojený
-s hlavným chodníkom. Bez mola je stredom siete prvá budova (Recepcia). Trasu hľadá `PathFinder`
+**Main** (námestie, bunka pristátia mola a chodník od mola k námestiu; nedá sa zmazať ani zastavať),
+**Auto** (vygenerovaný pre konkrétnu budovu) a **Manual** (postavený hráčom).
+
+Chodníky k budovám sú **preddefinované** (`SiteRoutes`): pri štarte sa pre každé stavenisko v poradí layoutu
+naplánuje trasa od jeho vchodu k námestiu alebo k trase naplánovanej skôr, takže trasy zdieľajú kmeň. Trasa
+staveniska je preto vždy rovnaká bez ohľadu na poradie stavania. Postavenie budovy položí celú jej trasu až
+k námestiu. Ak trasa chýba alebo je prerušená, budova sa napojí ako predtým na najbližší chodník. Trasu hľadá `PathFinder`
 (Dijkstra po mriežke so 4 smermi, zatáčka je drahšia, po existujúcom chodníku je krok lacnejší), takže
 chodníky vychádzajú rovné alebo v tvare L.
 
-- Položenie budovy vygeneruje jej chodník.
-- Presun budovy zmaže jej vygenerovaný chodník a postaví nový. Budovy, ktorým presun prerušil
-  napojenie, sa napoja znova.
+- Postavenie budovy na stavenisku položí jej preddefinovaný chodník.
 - V menu **Path** / **Erase path** sa ťahaním myšou kladie alebo maže chodník. Zmazaný chodník sa sám
-  nevráti, kým sa nepresunie budova, ktorej patril.
-- Chodník pod novou budovou zmizne. Chodníky sa ukladajú do `resort_save.json`. Staré uloženia bez
+  nevráti. Na stavenisko sa chodník položiť nedá.
+- Chodník pod novou budovou zmizne. Chodníky sa ukladajú do `save.json`. Staré uloženia bez
   chodníkov ich dostanú vygenerované pri načítaní.
 
 Štýly chodníkov (White Paving – predvolený, Sand Trail, Boardwalk, Gravel, Stepping Stones, Cobblestone,
-Promenade) sú v `frontend/Assets/Resources/PathStyles.asset`: tier, cena za dlaždicu, vlna odomknutia a levely, kde každý level
+Promenade) majú vzhľad v `frontend/Assets/Resources/PathStyles.asset` (názov, tier a levely) a čísla v configu `paths`
+(vlna odomknutia, pre každý level cena a hodnota rezortu za dlaždicu, rýchlosť hostí) — viď *Laditeľné parametre*. Každý level
 je jeden sheet `ResortEmpire/Sprites/Paths/Path_*.png` (8 × 2 bunky). Sprity sa z neho vyrežú za behu,
 v asete stačí nastaviť `Face Center` (stred plochy v prvej bunke). Každá bunka chodníka si pamätá štýl a level.
 
 **Herný HUD** (`BuildModeHud.GameHud.cs`) podľa predlohy `predloha.html` (návrh v 844×390, v Unity v 2× mierke):
-- spodný bar: doska `Toolbar_Plank` s tlačidlami *Build* (odznak = počet budov, ktoré sa dajú postaviť a hráč
-  ich ešte nemá), *Workers* (vysúvací panel potrieb), okrúhle *Start Wave*, *Forecast* (ukáže/skryje kartu vlny)
+- spodný bar: doska `Toolbar_Plank` s tlačidlami *Build* (odznak = počet dostupných zón, na ktoré má hráč
+  Coins), *Workers* (vysúvací panel potrieb), okrúhle *Start Wave*, *Forecast* (ukáže/skryje kartu vlny)
   a *Settings*,
 - karta *Next wave* vpravo hore: počet hostí a potreby. Potreba, ktorú predošlá vlna nemala, má štítok *NEW*,
 - vľavo hore mince (+), energia a hodnota resortu. Nahrádzajú dosku `HomeScreenController`.
@@ -79,12 +125,11 @@ na HUD. Pôvodné objekty v *Wave UI* a tlačidlo *BtnNeeds* sa za behu skryjú.
 z `Resources/BuildMenuSkin.asset`. *Settings* a mincové *+* zatiaľ len oznámia, že prídu neskôr.
 
 **Kamera** (`CameraController`, pridá sa na hlavnú kameru za behu): ťahanie ľavým tlačidlom alebo prstom po
-prázdnom ostrove (budova sa ťahá za budovu), stredné tlačidlo kdekoľvek, koliesko / pinch / Q, E na zoom
-(k kurzoru), šípky / WASD na posun. Kamera neodíde z ostrova. Pri stavaní sa budova položí až na pustenie
-prsta, takže posun počas stavania nič nepostaví.
+ostrove (aj cez budovu; ťuk bez ťahania budovu vyberie), stredné tlačidlo kdekoľvek, koliesko / pinch / Q, E na zoom
+(k kurzoru), šípky / WASD na posun. Kamera neodíde z ostrova.
 
 **Build menu** (tlačidlá *Build* / *Paths* v spodnom paneli) má dve záložky:
-- *Buildings*: karty budov (počet, cena `BuildingConfig.Cost`, zámok). Vyber kartu a ťukni na ostrov.
+- *Zones*: karty zón ostrova (postavená, cena dostupnej zóny, zámok s vlnou). Ťuk na dostupnú zónu otvorí S9.
 - *Paths*: editor chodníkov s nástrojmi Draw / Upgrade / Restyle / Erase, kartami štýlov, panelom
   levelov a tlačidlami X (vráti všetky zmeny) a Done (zaplatí nové a zmenené dlaždice). Kým editor nie je
   potvrdený, zmeny sa neukladajú.
@@ -98,6 +143,24 @@ nie sú totožné s osami Gridu.
 Iný štýl nastavíš výmenou 16 spritov v Inspectore.
 
 Sprite sheets (buildings, decor, paths, transport) are in `frontend/Assets/ResortEmpire/`, see its `README.md`.
+
+### Upgrade budov (Lv1–Lv3)
+
+Ťuk na budovu, kým rezort čaká na vlnu (`AWAITING_WAVE`), otvorí sprava panel upgradu (`BuildingUpgradePanel`):
+level, miesta, odhad priepustnosti za vlnu s `Worker`-om aj bez neho a cenu. Počas vlny sa panel neotvorí (WR6).
+Upgrade mení len počet miest (3 → 5 → 7) a sprite (`BuildingConfig.Level Sprites`, riadky Lv1–Lv3 sheetu),
+rýchlosť obsluhy nie. Miesta a ceny sú v backend configu `buildings.levels` (`capacity`, `upgrade_cost`).
+`BuildingUpgradeService` zaplatí `Coins`, zvýši `PlacedBuilding.Level`, dá nové miesta wave simulácii
+(`WaveBuildings.SetSeats`) aj hosťom (`BuildingOccupancy`) a uloží mapu; level je v save ako `BuildingSave.level`
+(staršie savy = Lv1). Oba komponenty sa pridajú do scény samy.
+
+**S5 Suggested upgrade.** Po *Claim* na Wave Complete ide hra do kroku `UPGRADE`, ktorý drží `UpgradeStep`
+(`WaveController.UpgradeStep`). Ten otvára zaregistrované obrazovky (`IUpgradeStepScreen`) po jednej podľa `Order`
+a až po poslednej prejde do `AWAITING_WAVE`. S5 (`SuggestedUpgradeScreen`, `Order` 100) navrhne budovu, ktorej need bol
+vo vlne najdlhšie v `BOTTLENECK` (AC6). Budovu na max leveli preskočí a vlna bez bottlenecku S5 neukáže. Stavy
+`OK / BOTTLENECK / RECOVERING` a čas v nich počíta `BottleneckTracker` (`bottleneck_threshold`,
+`bottleneck_hysteresis_s`). Ďalšia obrazovka, napr. S9 Area Unlock, sa pripojí cez `waveController.UpgradeStep.Add(screen)`
+s `Order` > 100.
 
 ## Branching (GitFlow)
 
@@ -121,7 +184,7 @@ Manuálne spustenie workflowu (Actions → CI/CD → Run workflow) zbehne testy 
 
 V repozitári nie sú žiadne secrets — všetko sa nastavuje env premennými (`.env` lokálne a na serveri, v CI GitHub secrets).
 
-Hra si prostredie vyberá podľa typu buildu (`frontend/Assets/Scripts/Backend/BackendEnvironment.cs`): Editor a Development Build → dev, release build → prod. URL sú v `frontend/Assets/Resources/BackendConfig.asset`; v Editore sa dá cez `editorOverrideUrl` pripojiť na lokálny BE.
+Hra si prostredie vyberá podľa typu buildu (`frontend/Assets/Scripts/Backend/BackendEnvironment.cs`): Editor a Development Build → dev, release build → prod. URL sú v `frontend/Assets/Resources/BackendConfig.asset` (dev = `https://resort-island.majercik.dev`, prod zatiaľ nie je); v Editore sa dá cez `editorOverrideUrl` pripojiť na lokálny BE.
 
 ### Server (dev / prod)
 
@@ -171,6 +234,17 @@ Zabanovaný hráč dostane na každý endpoint s tokenom aj na login `403 { "mes
 
 Hra je offline-first: všetko (ekonomika aj mapa — budovy a unlocky) je v jednom lokálnom `save.json` (Unity `SaveStore` → `SaveSystem`: atomický zápis, `.bak`, verzia a migrácie). `PlayerEconomy` a `ResortManager` zapisujú do toho istého objektu; starý `resort_save.json` sa pri prvom spustení raz importuje a premenuje na `.imported`.
 
+Save v2 (v1 sa pri načítaní zmigruje, `SaveV1ToV2`):
+
+- **`wave`** — číslo vlny a stav herného cyklu, zapíše sa pri každej zmene stavu (`WaveProgress`). Po zabití appky
+  počas vlny (príchod, vlna, dobeh) hra pokračuje tou istou vlnou od začiatku a čaká na *Start Wave*. Zabitie na
+  Wave Complete pred *Claim* ukáže Wave Complete znova s rovnakým výsledkom: v save sú čakania vlny
+  (`unclaimedWaits`), z ktorých sa hodnotenie a odmena prepočítajú. Obnova neposiela vlnu na BE ani do analytiky druhýkrát.
+- **`buildingLayout`** — rozloženie budov z *SAVE LAYOUT* / *LOAD LAYOUT* (predtým vlastný `building_layout.json`,
+  ten sa pri prvom spustení raz prenesie a premenuje na `.imported`). Existuje jediný save.
+- Každý zápis savu si vypýta aktuálne hodnoty ekonomiky (`SaveStore.Saving`), takže uloženie postupu vlny po *Claim*
+  nikdy nezapíše coins spred *Claim*.
+
 Po uložení sa save zálohuje na BE (najviac raz za 30 s, pri prechode appky na pozadie hneď):
 
 | Endpoint | Auth | Popis |
@@ -187,10 +261,11 @@ Jeden model na troch miestach, ktoré musia dávať rovnaké čísla: `tools/wav
 - **Spokojnosť:** každá jednotka potreby prispieva podľa čakania (príchod → usadenie, obsluha sa nepočíta): do `patience_grace_s` 100 %, potom lineárne na `unit_floor` pri `patience_floor_after_s`. Vážený priemer podľa `satisfaction_weight` potreby, najmenej `wave_floor`. Vlna bez hostí = 100 %.
 - **Hodnotenie:** najvyšší dosiahnutý prah z `rating_thresholds` → 1–5 ★, 6 = Perfect.
 - **Coins:** jednotky vlny × `coins_per_unit` × `coins_rating_mult[hodnotenie]`, zaokrúhlené (pri pasívnej hre vlny 1–3 = 1 930, 4–6 = 3 901 — sedí s build dokumentom).
+- **Energia:** po *Claim* na Wave Complete sa pripíše `energy.drop_by_rating[hviezdičky]` (1–5 ★), Perfect dostane hodnotu pre 5 ★. Energia nepresiahne `economy.max_energy` (`WaveEnergyReward` → `PlayerEconomy.RestoreEnergy`).
 
-**Test proti `wave_sim.py`:** `python3 tools/wave_sim/wave_sim.py --export-rating-cases` zapíše `tools/wave_sim/fixtures/wave_rating_cases.json` — čakania každej jednotky pre všetky vlny (bez zásahu aj plne vylepšený rezort) a okrajové prípady, s očakávanou spokojnosťou, hodnotením a coins. Unity test `WaveRatingTests` aj BE test `WaveRatingTest` prepočítajú všetky prípady. Python test zlyhá, ak fixture nesedí s configmi v `backend/database/game-configs` → po zmene configov alebo modelu fixture pregeneruj a commitni.
+**Test proti `wave_sim.py`:** `python3 tools/wave_sim/wave_sim.py --export-rating-cases` zapíše `tools/wave_sim/fixtures/wave_rating_cases.json` — čakania každej jednotky pre všetky vlny (bez zásahu aj plne vylepšený rezort) a okrajové prípady, s očakávanou spokojnosťou, hodnotením, coins a energiou. Unity test `WaveRatingTests` aj BE test `WaveRatingTest` prepočítajú všetky prípady. Python test zlyhá, ak fixture nesedí s configmi v `backend/database/game-configs` → po zmene configov alebo modelu fixture pregeneruj a commitni.
 
-**BE overenie:** po vlne hra pošle čakania na `POST /api/v1/me/waves` (`{ wave, waits: { need: [s, …] }, client: { satisfaction, rating, coins } }`, token, 30/min). BE vlnu prepočíta s aktuálnymi configmi, uloží výsledok (`wave_results`) a vráti ho s `matches_client`. Pri savoch admin vidí *Coins check*: uložené coins nesmú presiahnuť štartovné + coins z prepočítaných vĺn.
+**BE overenie:** po vlne hra pošle čakania na `POST /api/v1/me/waves` (`{ wave, waits: { need: [s, …] }, client: { satisfaction, rating, coins, energy } }`, token, 30/min). BE vlnu prepočíta s aktuálnymi configmi, uloží výsledok vrátane energie (`wave_results`) a vráti ho s `matches_client` (coins aj energia sa musia zhodovať). Pri savoch admin vidí *Coins check* a *Energy check*: uložené coins nesmú presiahnuť štartovné + coins z prepočítaných vĺn, energia štartovnú + energiu z prepočítaných vĺn (najviac `max_energy`).
 
 **Napojenie v hre** (keď bude rad pri budovách): pri usadení jednotky `score.RecordWait(need, čakanie)`, na konci vlny `economy.AddCoins(score.Coins)` a `reporter.Report(score)` (`WaveResultReporter`). `WaveScore` je `IWaveResult`, takže ho vie zalogovať aj analytika (`WaveRatingMetric`).
 
@@ -222,7 +297,7 @@ Návrh udalostí pre metriky z nefunkčných požiadaviek:
 
 ### Herné configy
 
-Zdroj pravdy je databáza; configy sa menia v admin paneli (*Game configs*). Súbory `backend/database/game-configs/{key}.json` (`economy`, `wave_system`, `energy`, `needs`, `buildings`, `unlocks`, `waves`) sú počiatočné dáta: seed zo súboru pridá config, ktorý v DB ešte nie je, alebo verziu vyššiu než má DB. Úpravy z admin panelu nikdy neprepíše (len vypíše, že ponechal verziu z DB).
+Zdroj pravdy je databáza; configy sa menia v admin paneli (*Game configs*). Súbory `backend/database/game-configs/{key}.json` (`economy`, `wave_system`, `energy`, `needs`, `buildings`, `unlocks`, `paths`, `waves`) sú počiatočné dáta: seed zo súboru pridá config, ktorý v DB ešte nie je, alebo verziu vyššiu než má DB. Úpravy z admin panelu nikdy neprepíše (len vypíše, že ponechal verziu z DB).
 
 | | dev (aj lokálne) | prod |
 | --- | --- | --- |
@@ -233,6 +308,27 @@ Režim určuje `APP_ENV` (`local`/`development` = dev), dá sa prepísať premen
 
 V admin paneli: zoznam najnovších verzií, detail s rozbaľovacím stromom a históriou verzií, úprava v JSON editore (chyby s cestou, napr. `buildings.0.id`), **Download** jedného configu (formát súborov v repe), **Download all** (formát `GET /api/v1/configs`) a **Upload** jedného/viacerých súborov alebo celého „Download all“ — publikuje sa všetko alebo nič.
 
+**Laditeľné parametre.** Všetky čísla hry sú v configoch, nie v kóde ani v Unity assetoch (tie držia len vzhľad):
+
+| Čo | Kde |
+| --- | --- |
+| kapacita a cena upgradu budovy, hodnota rezortu za upgrade | `buildings.levels[].capacity`, `upgrade_cost`, `resort_value` |
+| zóna: vlna odomknutia, cena, hodnota rezortu, pracovníci navyše | `unlocks.unlocks[].after_wave`, `cost`, `resort_value`, `workers_added` |
+| chodníky: vlna odomknutia, cena a hodnota rezortu za dlaždicu, rýchlosť hostí | `paths.styles[].unlock_wave`, `levels[].cost_per_tile`, `value_per_tile`, `guest_speed_pct` |
+| počet pracovníkov na štarte | `economy.starting_workers` (+ `workers_added` každej kúpenej zóny) |
+| hodnota rezortu za hodnotenie vlny (1★…5★, Perfect) | `economy.resort_value_by_rating` |
+| prah varovania na paneli potrieb (dĺžka radu) | `wave_system.bottleneck_threshold` |
+
+Hodnota rezortu len rastie: pripíše sa pri kúpe zóny, pri upgrade budovy, pri položení/vylepšení chodníka (každá nová alebo
+zmenená dlaždica, rovnako ako cena) a pri *Claim* na Wave Complete. Štýl chodníka, ktorý config nepozná, sa nedá postaviť; hra si
+nedomýšľa vlastné hodnoty. Unity má kópiu configov v `frontend/Assets/Resources/GameConfigs.json` (použije sa pred prvým stiahnutím
+a bez siete) — po zmene súborov v `backend/database/game-configs` ju aktualizuj (*Download all* z lokálneho admin panelu);
+`tools/wave_sim` test zlyhá, ak sa líši. Cache stiahnutých configov bez nových polí sa zahodí a hra použije túto kópiu.
+
+`wave_sim.py` berie počet pracovníkov z configu (`starting_workers` + odomknutia): budovy, na ktoré pracovníci nestačia,
+nechá prázdne tak, aby výsledok bol čo najlepší. Zóny, ktoré pridávajú druhú budovu rovnakého typu (`sunset_bar`,
+`lagoon_pool`), zatiaľ nesimuluje — ani ich budovu, ani ich pracovníka.
+
 Wave sim v CI kontroluje len súbory v repe. Zmenu z admin panelu over pred playtestom: *Download all* → `python3 tools/wave_sim/wave_sim.py --configs <stiahnutý súbor>` → *Upload*.
 
 `GET /api/v1/configs` vráti najnovšiu verziu každého configu:
@@ -242,6 +338,11 @@ Wave sim v CI kontroluje len súbory v repe. Zmenu z admin panelu over pred play
 ```
 
 Cachovanie: odpoveď sa drží v Laravel cache (zmaže sa pri každom zápise configu) a má `Cache-Control: public, max-age=60` + `ETag`. Klient pošle `If-None-Match` s posledným ETagom a ak sa nič nezmenilo, dostane `304 Not Modified` bez tela.
+
+**Frame rate:** config `graphics` → `target_frame_rate` (30). Hra ho nastaví pri štarte (`Application.targetFrameRate`,
+`vSyncCount = 0`, inak ho desktop a Editor ignorujú) a znova po stiahnutí configov, takže zmena v admin paneli platí
+bez novej verzie hry. Overenie na zariadení: Development Build → Unity Profiler (*Attach to Player*) alebo
+`adb shell dumpsys gfxinfo com.DefaultCompany.urp_2d` (aktuálny Android identifier) — frame time má byť okolo 33 ms (30 fps).
 
 ## Admin panel (Web UI)
 

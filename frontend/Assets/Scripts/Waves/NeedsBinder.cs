@@ -34,8 +34,10 @@ namespace ResortIsland.Waves
             GameConfigs configs = GameConfigService.Current;
             if (configs != null && configs.WaveSystem != null)
                 panel.SetWarningThreshold(configs.WaveSystem.BottleneckThreshold);
+            else
+                Debug.LogError("[NeedsBinder] Game configs are not loaded, the panel will not warn about long queues (bottleneck_threshold).");
 
-            presenter = new NeedsPresenter(waveController.State, waveController.Planner, FindProgress(), panel);
+            presenter = new NeedsPresenter(waveController.State, waveController.Planner, Progress(), panel);
         }
 
         private void OnDestroy()
@@ -43,15 +45,12 @@ namespace ResortIsland.Waves
             presenter?.Dispose();
         }
 
-        private static INeedsProgress FindProgress()
+        private INeedsProgress Progress()
         {
-            foreach (MonoBehaviour behaviour in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
-            {
-                if (behaviour is INeedsProgress found)
-                    return found;
-            }
+            if (waveController.NeedsProgress != null)
+                return waveController.NeedsProgress;
 
-            Debug.LogWarning("[NeedsBinder] Nikto zatiaľ nedodáva počty obslúžených a radov (INeedsProgress), panel ukazuje 0.");
+            Debug.LogWarning("[NeedsBinder] Vlna nedodáva počty obslúžených a radov, panel ukazuje 0.");
             return new NoNeedsProgress();
         }
     }

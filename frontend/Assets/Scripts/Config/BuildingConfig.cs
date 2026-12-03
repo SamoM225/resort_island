@@ -13,12 +13,8 @@ namespace ResortIsland.Config
         [SerializeField] private NeedConfig servedNeed;
 
         [Header("Availability")]
-        [SerializeField] private string unlockId;     
-        [SerializeField] private int maxCount = 1;
-        [Tooltip("Coins paid when the player builds it from the build menu (0 = free).")]
-        [SerializeField, Min(0)] private int cost;
-        [Header("Service")]
-        [SerializeField, Min(1)] private int capacity = 4;
+        [Tooltip("Price, max count, capacity and resort value come from the game configs (buildings.json) by Id.")]
+        [SerializeField] private string unlockId;
 
         [Header("Placement")]
         [Tooltip("Cells occupied on the island grid (matches the ResortEmpire sprite footprint).")]
@@ -34,18 +30,27 @@ namespace ResortIsland.Config
         [SerializeField] private GameObject prefab;
         [Tooltip("Sprite for each rotation R0…R3 (the ResortEmpire sheet columns). Empty = the prefab sprite.")]
         [SerializeField] private Sprite[] rotationSprites = new Sprite[4];
+        [Tooltip("Upgrade level sprites: Lv1 R0…R3, then Lv2 R0…R3, then Lv3 R0…R3 (the rows of the ResortEmpire " +
+                 "sheet). A level that has none shows the Rotation Sprites above.")]
+        [SerializeField] private Sprite[] levelSprites = new Sprite[0];
 
         public string Id => id;
         public string DisplayName => displayName;
         public NeedConfig ServedNeed => servedNeed;
         public string UnlockId => unlockId;
-        public int MaxCount => maxCount;
-        public int Cost => cost;
-        public int Capacity => Mathf.Max(1, capacity);
         public Vector2Int Footprint => new Vector2Int(Mathf.Max(1, footprint.x), Mathf.Max(1, footprint.y));
         public bool PreferShore => preferShore;
         public GameObject Prefab => prefab;
         public Vector2Int Entrance => entrance;
+
+        /// Sprite of the building at upgrade level 1… turned to rotation 0…3; the level 1 sprite when the level has none.
+        public Sprite SpriteFor(int rotation, int level)
+        {
+            int index = (Mathf.Max(1, level) - 1) * 4 + ((rotation % 4) + 4) % 4;
+            if (levelSprites != null && index < levelSprites.Length && levelSprites[index] != null)
+                return levelSprites[index];
+            return SpriteFor(rotation);
+        }
 
         /// Sprite of the building turned to rotation 0…3; null when the config has none for it.
         public Sprite SpriteFor(int rotation)

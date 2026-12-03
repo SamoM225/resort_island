@@ -14,6 +14,7 @@ namespace ResortIsland.Waves
 
         private WaveCompletePresenter presenter;
         private WaveSummaryPresenter summaryPresenter;
+        private WaveEnergyReward energyReward;
 
         private void Start()
         {
@@ -23,6 +24,8 @@ namespace ResortIsland.Waves
                 return;
             }
 
+            energyReward = new WaveEnergyReward(waveController.State, () => waveController.Score, economy.RestoreEnergy);
+
             IGameState state = waveController.State;
             IGameStateTransitions transitions = state as IGameStateTransitions;
             if (transitions == null)
@@ -31,7 +34,8 @@ namespace ResortIsland.Waves
                 return;
             }
 
-            presenter = new WaveCompletePresenter(state, transitions, FindResult, CalculateCoins, economy.AddCoins, view);
+            presenter = new WaveCompletePresenter(state, transitions, FindResult, CalculateCoins, ClaimRewards, view,
+                waveController.UpgradeStep);
 
             GameConfigs configs = GameConfigService.Current;
             if (configs != null)
@@ -45,10 +49,19 @@ namespace ResortIsland.Waves
         {
             presenter?.Dispose();
             summaryPresenter?.Dispose();
+            energyReward?.Dispose();
         }
 
         private IWaveResult FindResult() => waveController.Result;
 
         private int CalculateCoins(IWaveResult result) => waveController.Score?.Coins ?? 0;
+
+        private void ClaimRewards(int coins)
+        {
+            economy.AddCoins(coins);
+            IWaveResult result = waveController.Result;
+            if (result != null)
+                economy.AddResortValue(new GameTuning(GameConfigService.Current).RatingValue(result.Rating));
+        }
     }
 }

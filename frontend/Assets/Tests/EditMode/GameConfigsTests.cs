@@ -30,6 +30,7 @@ namespace ResortIsland.Tests
             Assert.AreEqual(0.33f, configs.WaveSystem.UtilizationEmpty);
             Assert.AreEqual(2, configs.WaveSystem.Rush.Wave);
             Assert.AreEqual(3, configs.Energy.BoostCost);
+            Assert.AreEqual(30, configs.Graphics.TargetFrameRate);
             Assert.AreEqual(1.5f, configs.Needs.Needs.Single(need => need.Id == "ocean_view").SatisfactionWeight);
             CollectionAssert.AreEqual(new[] { 3, 5, 7 }, configs.Buildings.Levels.Select(level => level.Capacity));
             Assert.AreEqual("drinks", configs.Buildings.Buildings.Single(building => building.Id == "beachbar").Need);
@@ -37,12 +38,41 @@ namespace ResortIsland.Tests
             Assert.AreEqual(3, configs.Unlocks.Unlocks.Single(unlock => unlock.Id == "pool").AfterWave);
             Assert.AreEqual(8, configs.Waves.Waves.Count);
             Assert.AreEqual(8, configs.Waves.Waves[0].Demand["rooms"]);
+            Assert.AreEqual(2, configs.Economy.StartingWorkers);
+            Assert.AreEqual(6, configs.Economy.ResortValueByRating.Length);
+            Assert.AreEqual(500, configs.Buildings.Levels.Single(level => level.Level == 2).ResortValue);
+            Assert.AreEqual(6, configs.Paths.Styles.Single(style => style.Id == "cobblestone").UnlockWave);
+            Assert.AreEqual(10, configs.Paths.Styles.Single(style => style.Id == "boardwalk").Levels[0].CostPerTile);
+        }
+
+        [Test]
+        public void Parse_MissingTunable_Throws()
+        {
+            // an old cached response without the new numbers must not load as free buildings
+            JObject response = JObject.Parse(ResponseFixture);
+            JObject economy = (JObject)((JArray)response["data"]).Single(item => item.Value<string>("key") == "economy")["data"];
+            economy.Remove("starting_workers");
+
+            Assert.Catch<JsonException>(() => GameConfigs.Parse(response.ToString()));
+        }
+
+        [Test]
+        public void Parse_MissingPaths_Throws()
+        {
+            Assert.Catch<JsonException>(() => GameConfigs.Parse(ResponseWithout("paths")));
         }
 
         [Test]
         public void Parse_MissingConfig_Throws()
         {
             Assert.Catch<JsonException>(() => GameConfigs.Parse(ResponseWithout("waves")));
+        }
+
+        [Test]
+        public void Parse_MissingGraphics_Throws()
+        {
+            // an old cached response without graphics falls back to the bundled copy, which has it
+            Assert.Catch<JsonException>(() => GameConfigs.Parse(ResponseWithout("graphics")));
         }
 
         [Test]
