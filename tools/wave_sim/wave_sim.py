@@ -130,7 +130,14 @@ class Resort:
     def __init__(self, configs):
         unlock_waves = {unlock["id"]: unlock["after_wave"] for unlock in configs["unlocks"]["unlocks"]}
         self.starting_workers = configs["economy"]["starting_workers"]
-        self.workers_added = [(unlock["after_wave"], unlock["workers_added"]) for unlock in configs["unlocks"]["unlocks"]]
+        # Only unlocks whose building is simulated bring their worker along. A zone that adds a second building of
+        # a type (e.g. sunset_bar, a second beach bar) is not simulated yet: neither its building nor its worker.
+        simulated_unlocks = {building["unlock"] for building in configs["buildings"]["buildings"] if building["unlock"]}
+        self.workers_added = [
+            (unlock["after_wave"], unlock["workers_added"])
+            for unlock in configs["unlocks"]["unlocks"]
+            if unlock["id"] in simulated_unlocks
+        ]
         self.buildings = [
             Building(building["id"], building["need"], unlock_waves[building["unlock"]] if building["unlock"] else 0)
             for building in configs["buildings"]["buildings"]
@@ -147,7 +154,7 @@ class Resort:
         return [building for building in self.buildings if building.unlocked_after_wave < wave]
 
     def workers_in(self, wave):
-        """starting_workers plus the workers every unlock bought before this wave brings (like the game)."""
+        """starting_workers plus the workers of the simulated unlocks bought before this wave (like the game)."""
         return self.starting_workers + sum(added for after_wave, added in self.workers_added if after_wave < wave)
 
     def empty_count(self, wave):

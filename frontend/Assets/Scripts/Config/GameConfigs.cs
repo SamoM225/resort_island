@@ -153,11 +153,6 @@ namespace ResortIsland.Config
         public string Id { get; set; }
         public string Need { get; set; }
         public string Unlock { get; set; }
-        /// <summary>Coins paid for building one from the build menu (0 = free).</summary>
-        [RequiredInConfigs] public int Cost { get; set; }
-        [RequiredInConfigs] public int MaxCount { get; set; }
-        /// <summary>Resort value gained for building one.</summary>
-        [RequiredInConfigs] public int ResortValue { get; set; }
     }
 
     public class UnlocksConfig

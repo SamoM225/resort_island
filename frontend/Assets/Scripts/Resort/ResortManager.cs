@@ -190,6 +190,7 @@ namespace ResortIsland.Resort
 
         private void OnUnlocked(string id)
         {
+            // a zone brings its worker along (workers_added)
             SyncWorkers();
             SaveGame();
             SitesChanged?.Invoke();

@@ -12,25 +12,13 @@ namespace ResortIsland.Tests
             File.ReadAllText(Path.Combine(Application.dataPath, "Tests/EditMode/Fixtures/configs_response.json"))));
 
         [Test]
-        public void Buildings_ComeFromTheConfigs()
+        public void Capacity_ComesFromTheBuildingLevel()
         {
             GameTuning tuning = Tuning();
 
-            Assert.AreEqual(0, tuning.BuildingCost("reception"));
-            Assert.AreEqual(3, tuning.MaxCount("reception"));
-            Assert.AreEqual(2500, tuning.BuildingValue("bungalows"));
             Assert.AreEqual(3, tuning.Capacity(1));
             Assert.AreEqual(7, tuning.Capacity(3));
-        }
-
-        [Test]
-        public void UnknownBuilding_CannotBeBuiltAndGivesNothing()
-        {
-            GameTuning tuning = Tuning();
-
-            Assert.AreEqual(0, tuning.MaxCount("spa"));
-            Assert.AreEqual(0, tuning.BuildingCost("spa"));
-            Assert.AreEqual(0, tuning.BuildingValue("spa"));
+            Assert.AreEqual(1, tuning.Capacity(9));
         }
 
         [Test]
@@ -40,7 +28,7 @@ namespace ResortIsland.Tests
 
             Assert.AreEqual(2, tuning.Workers(id => false));
             Assert.AreEqual(3, tuning.Workers(id => id == "pool"));
-            Assert.AreEqual(4, tuning.Workers(id => true));
+            Assert.AreEqual(2 + tuning.Configs.Unlocks.Unlocks.Count, tuning.Workers(id => true), "every zone brings its worker");
         }
 
         [Test]
@@ -83,7 +71,6 @@ namespace ResortIsland.Tests
         {
             var tuning = new GameTuning(null);
 
-            Assert.AreEqual(0, tuning.MaxCount("reception"));
             Assert.AreEqual(0, tuning.Workers(id => true));
             Assert.AreEqual(1, tuning.Capacity(1));
             Assert.IsFalse(tuning.IsPathUnlocked("white_paving", 1));

@@ -312,22 +312,22 @@ V admin paneli: zoznam najnovších verzií, detail s rozbaľovacím stromom a h
 
 | Čo | Kde |
 | --- | --- |
-| cena budovy, max. počet, hodnota rezortu za postavenie | `buildings.buildings[].cost`, `max_count`, `resort_value` |
 | kapacita a cena upgradu budovy, hodnota rezortu za upgrade | `buildings.levels[].capacity`, `upgrade_cost`, `resort_value` |
-| cena odomknutia, pracovníci navyše | `unlocks.unlocks[].cost`, `workers_added` |
+| zóna: vlna odomknutia, cena, hodnota rezortu, pracovníci navyše | `unlocks.unlocks[].after_wave`, `cost`, `resort_value`, `workers_added` |
 | chodníky: vlna odomknutia, cena a hodnota rezortu za dlaždicu, rýchlosť hostí | `paths.styles[].unlock_wave`, `levels[].cost_per_tile`, `value_per_tile`, `guest_speed_pct` |
-| počet pracovníkov na štarte | `economy.starting_workers` (+ `workers_added` každého odomknutia) |
+| počet pracovníkov na štarte | `economy.starting_workers` (+ `workers_added` každej kúpenej zóny) |
 | hodnota rezortu za hodnotenie vlny (1★…5★, Perfect) | `economy.resort_value_by_rating` |
 | prah varovania na paneli potrieb (dĺžka radu) | `wave_system.bottleneck_threshold` |
 
-Hodnota rezortu len rastie: pripíše sa pri postavení budovy, pri položení/vylepšení chodníka (každá nová alebo zmenená dlaždica,
-rovnako ako cena) a pri *Claim* na Wave Complete. Budova alebo štýl, ktorý config nepozná, sa nedá postaviť; hra si nedomýšľa
-vlastné hodnoty. Unity má kópiu configov v `frontend/Assets/Resources/GameConfigs.json` (použije sa pred prvým stiahnutím
+Hodnota rezortu len rastie: pripíše sa pri kúpe zóny, pri upgrade budovy, pri položení/vylepšení chodníka (každá nová alebo
+zmenená dlaždica, rovnako ako cena) a pri *Claim* na Wave Complete. Štýl chodníka, ktorý config nepozná, sa nedá postaviť; hra si
+nedomýšľa vlastné hodnoty. Unity má kópiu configov v `frontend/Assets/Resources/GameConfigs.json` (použije sa pred prvým stiahnutím
 a bez siete) — po zmene súborov v `backend/database/game-configs` ju aktualizuj (*Download all* z lokálneho admin panelu);
 `tools/wave_sim` test zlyhá, ak sa líši. Cache stiahnutých configov bez nových polí sa zahodí a hra použije túto kópiu.
 
 `wave_sim.py` berie počet pracovníkov z configu (`starting_workers` + odomknutia): budovy, na ktoré pracovníci nestačia,
-nechá prázdne tak, aby výsledok bol čo najlepší.
+nechá prázdne tak, aby výsledok bol čo najlepší. Zóny, ktoré pridávajú druhú budovu rovnakého typu (`sunset_bar`,
+`lagoon_pool`), zatiaľ nesimuluje — ani ich budovu, ani ich pracovníka.
 
 Wave sim v CI kontroluje len súbory v repe. Zmenu z admin panelu over pred playtestom: *Download all* → `python3 tools/wave_sim/wave_sim.py --configs <stiahnutý súbor>` → *Upload*.
 

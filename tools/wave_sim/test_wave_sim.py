@@ -74,6 +74,12 @@ class ResortTests(unittest.TestCase):
         self.assertEqual([2, 2, 2, 3, 3, 3, 4, 4], [self.resort.workers_in(wave) for wave in range(1, 9)])
         self.assertEqual([1] * 8, [self.resort.empty_count(wave) for wave in range(1, 9)])
 
+    def test_zone_with_a_second_building_is_not_simulated_nor_its_worker(self):
+        configs = copy.deepcopy(fixture_configs())
+        configs["unlocks"]["unlocks"].append({"id": "second_bar", "after_wave": 1, "cost": 100, "building": "beachbar", "workers_added": 1})
+
+        self.assertEqual([2, 2, 2, 3], [wave_sim.Resort(configs).workers_in(wave) for wave in range(1, 5)])
+
     def test_more_starting_workers_leave_no_building_empty(self):
         configs = copy.deepcopy(fixture_configs())
         configs["economy"]["starting_workers"] = 3

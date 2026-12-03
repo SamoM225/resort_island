@@ -4,9 +4,10 @@ using System.Collections.Generic;
 namespace ResortIsland.Config
 {
     /// <summary>
-    /// Tunable numbers of the game (prices, limits, workers, resort value) looked up in the game configs.
+    /// Tunable numbers of the game (capacity, workers, path prices, resort value) looked up in the game configs.
     /// Nothing here has a value of its own: something the configs do not list costs nothing, gives nothing
     /// and cannot be built, so a missing entry is visible in the game instead of silently using a default.
+    /// Zones (price, gate, resort value) are read by ZoneTerms, building upgrades by BuildingLevelRules.
     /// </summary>
     public class GameTuning
     {
@@ -20,22 +21,6 @@ namespace ResortIsland.Config
         public GameConfigs Configs => configs;
 
         // ---- buildings ----
-
-        public BuildingDefinition Building(string id)
-        {
-            List<BuildingDefinition> buildings = configs?.Buildings?.Buildings;
-            if (buildings == null || id == null) return null;
-            foreach (BuildingDefinition building in buildings)
-                if (building != null && building.Id == id) return building;
-            return null;
-        }
-
-        public int BuildingCost(string id) => Math.Max(0, Building(id)?.Cost ?? 0);
-
-        /// <summary>How many of this building the player may have; 0 when the configs do not know it.</summary>
-        public int MaxCount(string id) => Math.Max(0, Building(id)?.MaxCount ?? 0);
-
-        public int BuildingValue(string id) => Math.Max(0, Building(id)?.ResortValue ?? 0);
 
         /// <summary>Guests served at once by a building of this level (1 when the level is missing).</summary>
         public int Capacity(int level) => Math.Max(1, Level(level)?.Capacity ?? 1);
