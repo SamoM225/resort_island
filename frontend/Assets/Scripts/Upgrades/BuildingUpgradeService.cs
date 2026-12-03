@@ -19,6 +19,7 @@ namespace ResortIsland.Upgrades
         private PlayerEconomy economy;
         private WaveController waves;
         private readonly Dictionary<string, string> needByBuilding = new Dictionary<string, string>();
+        private readonly List<string> buildingOrder = new List<string>();
         private bool applied;
 
         public BuildingLevelRules Rules { get; private set; }
@@ -67,8 +68,11 @@ namespace ResortIsland.Upgrades
             WaveSeconds = configs.WaveSystem.WaveTimerS;
             if (configs.Buildings.Buildings != null)
                 foreach (BuildingDefinition building in configs.Buildings.Buildings)
-                    if (building != null && !string.IsNullOrEmpty(building.Id))
-                        needByBuilding[building.Id] = building.Need;
+                    if (building != null && !string.IsNullOrEmpty(building.Id) && !needByBuilding.ContainsKey(building.Id))
+                    {
+                        needByBuilding.Add(building.Id, building.Need);
+                        buildingOrder.Add(building.Id);
+                    }
 
             if (waves != null && waves.State != null) waves.State.Changed += OnStateChanged;
         }
@@ -93,6 +97,20 @@ namespace ResortIsland.Upgrades
         }
 
         public bool HasWorker(PlacedBuilding building) => resort != null && resort.HasWorkerAtBuilding(building);
+
+        /// Need id the building serves in waves (buildings config), null when it serves none.
+        public string NeedOf(PlacedBuilding building)
+            => building != null && building.Config != null && needByBuilding.TryGetValue(building.Config.Id, out string need) ? need : null;
+
+        /// Placed buildings in the order of the buildings config (it breaks ties in S5).
+        public IEnumerable<PlacedBuilding> BuildingsInConfigOrder()
+        {
+            if (resort == null) yield break;
+            foreach (string buildingId in buildingOrder)
+                foreach (PlacedBuilding building in resort.Buildings)
+                    if (building != null && building.Config != null && building.Config.Id == buildingId)
+                        yield return building;
+        }
 
         public UpgradeOffer Offer(PlacedBuilding building)
         {

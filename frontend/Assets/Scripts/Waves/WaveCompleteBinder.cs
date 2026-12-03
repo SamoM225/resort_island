@@ -32,7 +32,8 @@ namespace ResortIsland.Waves
                 return;
             }
 
-            presenter = new WaveCompletePresenter(state, transitions, FindResult, CalculateCoins, economy.AddCoins, view);
+            presenter = new WaveCompletePresenter(state, transitions, FindResult, CalculateCoins, economy.AddCoins, view,
+                waveController.UpgradeStep);
         }
 
         private void OnDestroy()

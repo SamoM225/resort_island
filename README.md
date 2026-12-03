@@ -109,6 +109,14 @@ rýchlosť obsluhy nie. Miesta a ceny sú v backend configu `buildings.levels` (
 (`WaveBuildings.SetSeats`) aj hosťom (`BuildingOccupancy`) a uloží mapu; level je v save ako `BuildingSave.level`
 (staršie savy = Lv1). Oba komponenty sa pridajú do scény samy.
 
+**S5 Suggested upgrade.** Po *Claim* na Wave Complete ide hra do kroku `UPGRADE`, ktorý drží `UpgradeStep`
+(`WaveController.UpgradeStep`). Ten otvára zaregistrované obrazovky (`IUpgradeStepScreen`) po jednej podľa `Order`
+a až po poslednej prejde do `AWAITING_WAVE`. S5 (`SuggestedUpgradeScreen`, `Order` 100) navrhne budovu, ktorej need bol
+vo vlne najdlhšie v `BOTTLENECK` (AC6). Budovu na max leveli preskočí a vlna bez bottlenecku S5 neukáže. Stavy
+`OK / BOTTLENECK / RECOVERING` a čas v nich počíta `BottleneckTracker` (`bottleneck_threshold`,
+`bottleneck_hysteresis_s`). Ďalšia obrazovka, napr. S9 Area Unlock, sa pripojí cez `waveController.UpgradeStep.Add(screen)`
+s `Order` > 100.
+
 ## Branching (GitFlow)
 
 | Vetva | Účel | Čo spustí CI/CD |
