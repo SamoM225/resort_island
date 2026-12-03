@@ -28,6 +28,7 @@ namespace ResortIsland.Waves
         private WaveWaits waveWaits;
         private WaveScoreReport waveScoreReport;
         private WaveNeedsProgress needsProgress;
+        private WorkerMoveMetric workerMoveMetric;
         private ResortManager resort;
         private GameConfigs configs;
 
@@ -102,6 +103,7 @@ namespace ResortIsland.Waves
             waveScoreReport?.Dispose();
             NeedStates?.Dispose();
             needsProgress?.Dispose();
+            workerMoveMetric?.Dispose();
             stateMachine.Changed -= OnStateChanged;
             if (resort != null)
             {
@@ -229,9 +231,14 @@ namespace ResortIsland.Waves
                 return;
             }
 
-            waveCompletionTracker = waveWaits != null
-                ? new WaveCompletionTracker(stateMachine, analytics, new WaveRatingMetric(waveWaits))
-                : new WaveCompletionTracker(stateMachine, analytics);
+            var metrics = new List<IWaveMetric>();
+            if (waveWaits != null) metrics.Add(new WaveRatingMetric(waveWaits));
+            if (resort != null)
+            {
+                workerMoveMetric = new WorkerMoveMetric(stateMachine, resort);
+                metrics.Add(workerMoveMetric);
+            }
+            waveCompletionTracker = new WaveCompletionTracker(stateMachine, analytics, metrics.ToArray());
         }
 
         private void BindArrival()
