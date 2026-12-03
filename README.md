@@ -22,25 +22,47 @@ coordinates are accepted by the `TryGetTile(Vector3Int, ...)` overload. `GroundH
 surface height above water (sand 0.0735, grass 0.147); `ResortManager.CellToWorld` adds it to buildings.
 
 Buildings use `BuildingConfig.Footprint` (Reception, Restaurant, Pool, Bungalows 3×3; Beach bar 2×2) and
-occupy every cell of it. On a new game `ResortManager` asks `IslandGenerator.TryFindSite` for a spot:
-inland nearest to the island centre, or on the beach for buildings with `Prefer Shore`. Starting
-buildings come from `ResortStartConfig` (`Auto Place` falls back to the configured cell). A save whose
-buildings do not fit the generated island is discarded and a new game starts.
+occupy every cell of it.
+
+### Ostrov so zónami a staveniskami
+
+Ostrov má 48 × 48 buniek. Budovy sa **nestavajú voľne**, stoja na **staveniskách** z
+`frontend/Assets/Resources/IslandLayout.asset` (`IslandLayout`):
+
+- **Zóna** (`IslandZone`): oblasť, ktorá sa otvára naraz. Štartová zóna nemá `Unlock Id`. Ostatné majú
+  `Unlock Id` (to isté id ako v game configu `unlocks`), gate `After Wave` a cenu `Cost`. Gate a cenu berie hra
+  z configu `unlocks`, ak ho má, inak z layoutu (`ZoneTerms`). Všetky čísla sú TUNING.
+- **Stavenisko** (`BuildingSite`): budova, zóna, origin footprintu (centrované súradnice Gridu) a rotácia.
+  Vchod má smerovať k námestiu.
+- **Námestie** (`Plaza Center`, `Plaza Radius`): stred, z ktorého vedú chodníky.
+
+| Zóna | Budova (stavenisko) | Gate | Cena |
+| --- | --- | --- | --- |
+| Lobby Square | Recepcia, Reštaurácia | štart | — |
+| Sunny Beach | Plážový bar | štart | — |
+| Pool Terrace | Bazén | po vlne 3 | 1 200 |
+| Sunset Bar | druhý Plážový bar | po vlne 5 | 1 500 |
+| Ocean Cove | Bungalovy | po vlne 6 | 2 500 |
+| Lagoon Pool | druhý Bazén | po vlne 7 | 3 000 |
+
+`IslandGenerator` zmení každú bunku námestia a staveniska (aj s prstencom okolo, kde je vchod) na stavateľnú
+zem, takže layout platí pri ľubovoľnom seede a tvare pobrežia. Voda sa mení na piesok. Nová hra postaví budovy
+štartových zón. Prázdne stavenisko ukazuje `SitePlots`: sprite `Plot2x2` / `Plot3x3` a nad ním zámok
+s vlnou (zamknuté) alebo cenu so šípkou (dá sa postaviť). Bunky staveníšť sú rezervované: nevedie cez ne chodník,
+nestojí na nich mólo ani hostia.
+
+Uloženie si pamätá `siteId` každej budovy (`ResortSave.siteLayoutVersion` = 1). Staršie uloženie z obdobia
+voľného stavania sa pri načítaní presunie na staveniská: každá budova ide na prvé voľné stavenisko svojho typu
+v štartovej alebo odomknutej zóne, unlocky ostanú a chodníky sa vygenerujú znova. Verzia celého savu
+(`SaveData.CurrentVersion`) sa nemenila, pribudli len polia.
 
 ### Natočenie a vchod budov
 
 Budova má rotáciu 0–3 (stĺpce R0–R3 v sheetoch, sprity v `BuildingConfig.Rotation Sprites`) a **vchod**:
 `BuildingConfig.Entrance` je bunka pred dverami v R0 relatívne k originu footprintu, napr. (-1, 1) = stred
 ľavej prednej strany. Pri otáčaní sa prepočíta (`BuildingRotation`): R0 ľavá predná, R1 ľavá zadná, R2 pravá
-zadná, R3 pravá predná strana. Vygenerovaný chodník vedie len k vchodu. Budovu nejde postaviť tak, aby mala
-vchod vo vode alebo pod inou budovou, ani zastavať cudzí vchod. Pri novej hre sa budovy natočia vchodom
-k stredu ostrova.
-
-Pri stavaní a presúvaní sa budova sama natočí vchodom k najbližšiemu chodníku (`ResortManager.AutoRotation`),
-kým ju hráč neotočí ručne: **R**, tlačidlo *Rotate* v build menu (budova, ktorá sa stavia, ťahá alebo je vybraná
-ťuknutím), alebo pravý klik na budovu. Ručné otočenie postavenej budovy je povolené vždy. Ak má potom vchod
-zablokovaný, chodník k nemu nevedie a menu na to upozorní. V build menu náhľad ukáže vchod žltou bunkou
-(červenou, ak je zablokovaný). Mimo build menu sa značky neukazujú.
+zadná, R3 pravá predná strana. Rotáciu určuje stavenisko, hráč budovy neotáča ani nepresúva. Ťuk na budovu
+ju vyberie (a pošle tam vybraného pracovníka), ťuk na prázdne stavenisko vyvolá `BuildingPlacer.SiteTapped`.
 
 Postavičky (`CharacterWander`) chodia po chodníkoch od vchodu k vchodu, vojdú dverami dnu, chvíľu ostanú a vyjdú.
 Mimo chodníka idú len tam, kam chodník nevedie.
@@ -48,17 +70,19 @@ Mimo chodníka idú len tam, kam chodník nevedie.
 ### Chodníky
 
 `PathNetwork` (`frontend/Assets/Scripts/Resort/PathNetwork.cs`) drží bunky chodníkov troch druhov:
-**Main** (bunka pristátia mola, hlavný chodník, nedá sa zmazať ani zastavať), **Auto** (vygenerovaný pre
-konkrétnu budovu) a **Manual** (postavený hráčom). Každá budova sa napojí na najbližší chodník spojený
-s hlavným chodníkom. Bez mola je stredom siete prvá budova (Recepcia). Trasu hľadá `PathFinder`
+**Main** (námestie, bunka pristátia mola a chodník od mola k námestiu; nedá sa zmazať ani zastavať),
+**Auto** (vygenerovaný pre konkrétnu budovu) a **Manual** (postavený hráčom).
+
+Chodníky k budovám sú **preddefinované** (`SiteRoutes`): pri štarte sa pre každé stavenisko v poradí layoutu
+naplánuje trasa od jeho vchodu k námestiu alebo k trase naplánovanej skôr, takže trasy zdieľajú kmeň. Trasa
+staveniska je preto vždy rovnaká bez ohľadu na poradie stavania. Postavenie budovy položí celú jej trasu až
+k námestiu. Ak trasa chýba alebo je prerušená, budova sa napojí ako predtým na najbližší chodník. Trasu hľadá `PathFinder`
 (Dijkstra po mriežke so 4 smermi, zatáčka je drahšia, po existujúcom chodníku je krok lacnejší), takže
 chodníky vychádzajú rovné alebo v tvare L.
 
-- Položenie budovy vygeneruje jej chodník.
-- Presun budovy zmaže jej vygenerovaný chodník a postaví nový. Budovy, ktorým presun prerušil
-  napojenie, sa napoja znova.
+- Postavenie budovy na stavenisku položí jej preddefinovaný chodník.
 - V menu **Path** / **Erase path** sa ťahaním myšou kladie alebo maže chodník. Zmazaný chodník sa sám
-  nevráti, kým sa nepresunie budova, ktorej patril.
+  nevráti. Na stavenisko sa chodník položiť nedá.
 - Chodník pod novou budovou zmizne. Chodníky sa ukladajú do `resort_save.json`. Staré uloženia bez
   chodníkov ich dostanú vygenerované pri načítaní.
 
@@ -68,8 +92,8 @@ je jeden sheet `ResortEmpire/Sprites/Paths/Path_*.png` (8 × 2 bunky). Sprity sa
 v asete stačí nastaviť `Face Center` (stred plochy v prvej bunke). Každá bunka chodníka si pamätá štýl a level.
 
 **Herný HUD** (`BuildModeHud.GameHud.cs`) podľa predlohy `predloha.html` (návrh v 844×390, v Unity v 2× mierke):
-- spodný bar: doska `Toolbar_Plank` s tlačidlami *Build* (odznak = počet budov, ktoré sa dajú postaviť a hráč
-  ich ešte nemá), *Workers* (vysúvací panel potrieb), okrúhle *Start Wave*, *Forecast* (ukáže/skryje kartu vlny)
+- spodný bar: doska `Toolbar_Plank` s tlačidlami *Build* (odznak = počet otvorených zón s prázdnym
+  staveniskom, na ktoré má hráč Coins), *Workers* (vysúvací panel potrieb), okrúhle *Start Wave*, *Forecast* (ukáže/skryje kartu vlny)
   a *Settings*,
 - karta *Next wave* vpravo hore: počet hostí a potreby. Potreba, ktorú predošlá vlna nemala, má štítok *NEW*,
 - vľavo hore mince (+), energia a hodnota resortu. Nahrádzajú dosku `HomeScreenController`.
@@ -79,12 +103,12 @@ na HUD. Pôvodné objekty v *Wave UI* a tlačidlo *BtnNeeds* sa za behu skryjú.
 z `Resources/BuildMenuSkin.asset`. *Settings* a mincové *+* zatiaľ len oznámia, že prídu neskôr.
 
 **Kamera** (`CameraController`, pridá sa na hlavnú kameru za behu): ťahanie ľavým tlačidlom alebo prstom po
-prázdnom ostrove (budova sa ťahá za budovu), stredné tlačidlo kdekoľvek, koliesko / pinch / Q, E na zoom
-(k kurzoru), šípky / WASD na posun. Kamera neodíde z ostrova. Pri stavaní sa budova položí až na pustenie
-prsta, takže posun počas stavania nič nepostaví.
+ostrove (aj cez budovu; ťuk bez ťahania budovu vyberie), stredné tlačidlo kdekoľvek, koliesko / pinch / Q, E na zoom
+(k kurzoru), šípky / WASD na posun. Kamera neodíde z ostrova.
 
 **Build menu** (tlačidlá *Build* / *Paths* v spodnom paneli) má dve záložky:
-- *Buildings*: karty budov (počet, cena `BuildingConfig.Cost`, zámok). Vyber kartu a ťukni na ostrov.
+- *Zones*: karty zón ostrova (postavená, cena otvorenej zóny, zámok s vlnou). Ťuk na otvorenú zónu ju zaplatí
+  a postaví budovy na jej staveniskách.
 - *Paths*: editor chodníkov s nástrojmi Draw / Upgrade / Restyle / Erase, kartami štýlov, panelom
   levelov a tlačidlami X (vráti všetky zmeny) a Done (zaplatí nové a zmenené dlaždice). Kým editor nie je
   potvrdený, zmeny sa neukladajú.

@@ -1718,10 +1718,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ResortIsland.Resort.IslandGenerator
   grid: {fileID: 1397287497}
-  mapWidth: 32
-  mapHeight: 32
+  mapWidth: 48
+  mapHeight: 48
   seed: 1337
-  islandRadius: 0.4
+  islandRadius: 0.42
   coastlineIrregularity: 0.07
   noiseScale: 1.8
   beachWidth: 0.055

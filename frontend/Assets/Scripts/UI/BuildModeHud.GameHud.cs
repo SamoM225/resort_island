@@ -4,6 +4,7 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using ResortIsland.Backend;
 using ResortIsland.Config;
 using ResortIsland.Waves;
 
@@ -141,13 +142,15 @@ namespace ResortIsland.UI
             if (toast.gameObject.activeSelf && Time.unscaledTime > toastUntil) toast.gameObject.SetActive(false);
         }
 
-        // building types the player can build now and has none of yet
+        // open zones with an empty site the player can pay for now
         private int NewBuildingCount()
         {
+            if (resort.Layout == null) return 0;
             int coins = economy != null ? economy.Coins : int.MaxValue;
             int count = 0;
-            foreach (BuildingConfig config in resort.Catalog)
-                if (config != null && resort.CanBuild(config) && resort.CountOf(config) == 0 && config.Cost <= coins)
+            foreach (IslandZone zone in resort.Layout.Zones)
+                if (zone != null && resort.IsZoneUnlocked(zone) && EmptySites(zone) > 0 &&
+                    ZoneTerms.Cost(zone, GameConfigService.Current) <= coins)
                     count++;
             return count;
         }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using ResortIsland.Backend;
 using ResortIsland.Config;
 using ResortIsland.Economy;
 using ResortIsland.Resort;
@@ -10,7 +11,8 @@ using ResortIsland.Waves;
 namespace ResortIsland.UI
 {
     /// Build mode: a "Build" button opens a bottom tray with two tabs.
-    /// - Buildings: cards of the catalog buildings (count, price, lock); pick one and tap the island.
+    /// - Zones: cards of the island zones (built, available with its price, locked until a wave). Buildings
+    ///   stand on the building sites of the island layout; a zone that is open builds on its sites.
     /// - Paths: the path editor - tools on the left (Draw / Upgrade / Restyle / Erase), path style
     ///   cards in the tray, the level panel and X (undo everything) / Done (pay and keep) on top.
     /// Built in code like HomeScreenController, landscape reference 1688 x 780.
@@ -104,7 +106,6 @@ namespace ResortIsland.UI
         private ScrollRect scroll;
         private RectTransform doneButton;
         private RectTransform closeButton;
-        private RectTransform rotateButton;
         private RectTransform levelPanel;
         private TMP_Text doneCostText;
         private TMP_Text hintText;
@@ -115,7 +116,7 @@ namespace ResortIsland.UI
         private readonly Image[] tabImages = new Image[2];
         private readonly List<ToolButton> tools = new List<ToolButton>();
         private readonly List<KeyValuePair<PathStyle, Card>> pathCards = new List<KeyValuePair<PathStyle, Card>>();
-        private readonly List<KeyValuePair<BuildingConfig, Card>> buildingCards = new List<KeyValuePair<BuildingConfig, Card>>();
+        private readonly List<KeyValuePair<IslandZone, Card>> zoneCards = new List<KeyValuePair<IslandZone, Card>>();
 
         private bool built;
         private bool open;
@@ -168,12 +169,6 @@ namespace ResortIsland.UI
             home = FindFirstObjectByType<HomeScreenController>();
             NeedsPanel needs = FindFirstObjectByType<NeedsPanel>(FindObjectsInactive.Include);
             if (needs != null) needsPanel = needs.GetComponent<SlidePanel>();
-            if (placer != null) placer.BuildingPlaced += OnBuildingPlaced;
-        }
-
-        private void OnDestroy()
-        {
-            if (placer != null) placer.BuildingPlaced -= OnBuildingPlaced;
         }
 
         private void Update()
@@ -274,7 +269,6 @@ namespace ResortIsland.UI
 
             bool paths = tab == Tab.Paths;
             toolsColumn.gameObject.SetActive(paths);
-            rotateButton.gameObject.SetActive(!paths);
             placer.HighlightSelection = !paths;
             levelPanel.gameObject.SetActive(paths);
             doneButton.gameObject.SetActive(paths);
@@ -343,24 +337,33 @@ namespace ResortIsland.UI
             Refresh();
         }
 
-        private void SelectBuilding(BuildingConfig config)
+        /// A zone card: an open zone with empty sites is bought and built right away.
+        private void SelectZone(IslandZone zone)
         {
-            if (!Unlocks.Has(config.UnlockId))
-                ShowMessage(config.DisplayName + " is still locked");
-            else if (resort.CountOf(config) >= config.MaxCount)
-                ShowMessage("All " + config.MaxCount + " are already built");
-            else if (config.Cost > 0 && economy != null && economy.Coins < config.Cost)
-                ShowMessage("Not enough coins for " + config.DisplayName);
-            else if (placer.SelectBuilding(config))
-                message = null;
+            if (zone == null) return;
+            if (EmptySites(zone) == 0)
+                ShowMessage(zone.DisplayName + " is already built");
+            else if (!resort.IsZoneUnlocked(zone))
+                ShowMessage(zone.DisplayName + " opens after wave " + ZoneTerms.AfterWave(zone, GameConfigService.Current));
+            else
+            {
+                int cost = ZoneTerms.Cost(zone, GameConfigService.Current);
+                if (cost > 0 && economy != null && !economy.TrySpendCoins(cost))
+                    ShowMessage("Not enough coins for " + zone.DisplayName);
+                else
+                    foreach (BuildingSite site in resort.Layout.SitesIn(zone.Id))
+                        resort.TryBuildOnSite(site);
+            }
             Refresh();
         }
 
-        private void OnBuildingPlaced(BuildingConfig config)
+        private int EmptySites(IslandZone zone)
         {
-            if (config.Cost > 0 && economy != null && !economy.TrySpendCoins(config.Cost))
-                Debug.LogWarning("[BuildModeHud] " + config.Id + " was placed but the coins were spent meanwhile.");
-            Refresh();
+            int count = 0;
+            if (resort.Layout == null) return count;
+            foreach (BuildingSite site in resort.Layout.SitesIn(zone.Id))
+                if (!resort.IsSiteBuilt(site)) count++;
+            return count;
         }
 
         public void ShowMessage(string text)
@@ -390,21 +393,14 @@ namespace ResortIsland.UI
             hintText.color = message != null ? WarningText : Color.white;
 
             if (tab == Tab.Paths) RefreshPaths(coins);
-            else RefreshBuildings(coins);
+            else RefreshZones(coins);
         }
 
 
         private string HintText()
         {
             if (tab == Tab.Buildings)
-            {
-                BuildingConfig selected = placer.SelectedBuilding;
-                if (selected != null)
-                    return "Tap the island to place " + selected.DisplayName + " · R or Rotate turns it · the yellow tile is its entrance";
-                if (placer.SelectedPlaced != null)
-                    return "Drag to move · R, right click or Rotate turns it · paths lead to the yellow entrance";
-                return "Pick a building · tap one on the island to select it, drag it to move it";
-            }
+                return "Buildings stand on prepared sites · pick an open zone to build it · its path from the plaza comes with it";
 
             PathStyle style = Styles?.Find(selectedStyle);
             string name = style != null ? style.DisplayName : "path";
@@ -460,25 +456,23 @@ namespace ResortIsland.UI
             }
         }
 
-        private void RefreshBuildings(int coins)
+        private void RefreshZones(int coins)
         {
-            rotateButton.gameObject.SetActive(true);
-
-            foreach (var pair in buildingCards)
+            GameConfigs configs = GameConfigService.Current;
+            foreach (var pair in zoneCards)
             {
-                BuildingConfig config = pair.Key;
-                bool locked = !Unlocks.Has(config.UnlockId);
-                int count = resort.CountOf(config);
-                bool full = count >= config.MaxCount;
-                int state = locked || full ? 2 : placer.SelectedBuilding == config ? 1 : 0;
-                SetCardState(pair.Value, state);
+                IslandZone zone = pair.Key;
+                int empty = EmptySites(zone);
+                bool locked = !resort.IsZoneUnlocked(zone);
+                int cost = ZoneTerms.Cost(zone, configs);
+                SetCardState(pair.Value, locked || empty == 0 ? 2 : 0);
 
                 pair.Value.PriceIcon.sprite = locked ? padlockIcon : coinIcon;
-                pair.Value.PriceIcon.enabled = !full || locked;
-                pair.Value.Price.text = locked ? "Locked"
-                    : full ? count + "/" + config.MaxCount + " built"
-                    : (config.Cost == 0 ? "Free" : config.Cost.ToString("N0")) + "  ·  " + count + "/" + config.MaxCount;
-                pair.Value.Price.color = !locked && !full && config.Cost > coins ? Red : TextDark;
+                pair.Value.PriceIcon.enabled = empty > 0;
+                pair.Value.Price.text = empty == 0 ? "Built"
+                    : locked ? "After wave " + ZoneTerms.AfterWave(zone, configs)
+                    : cost == 0 ? "Free" : cost.ToString("N0");
+                pair.Value.Price.color = !locked && empty > 0 && cost > coins ? Red : TextDark;
             }
         }
 
@@ -552,7 +546,6 @@ namespace ResortIsland.UI
             Stretch(openRoot);
             BuildTray(openRoot);
             BuildTools(openRoot);
-            BuildRotateButton(openRoot);
             BuildTop(openRoot);
             openRoot.gameObject.SetActive(false);
         }
@@ -640,25 +633,6 @@ namespace ResortIsland.UI
             AddTool(PathTool.Erase, "Erase", null, UiGlyph.Eraser, Color.white);
         }
 
-        // Buildings tab: turns the building being placed or the selected one
-        private void BuildRotateButton(RectTransform parent)
-        {
-            rotateButton = NewRect("Rotate", parent);
-            Place(rotateButton, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(SideMargin, -SecondRow), new Vector2(ToolSize, ToolSize));
-            BuildIconButton(rotateButton, buttonBlue, UiShapes.Glyph(UiGlyph.Rotate), Color.white, "Rotate", 56f);
-            rotateButton.GetComponent<Button>().onClick.AddListener(() =>
-            {
-                if (!placer.CanRotate)
-                    ShowMessage("Tap a building on the island first (or pick one below), then turn it");
-                else if (!placer.RotateSelection())
-                    ShowMessage("It does not fit turned this way here");
-                else if (placer.SelectedPlaced != null && !resort.IsUsableEntrance(placer.SelectedPlaced.EntranceCell, placer.SelectedPlaced))
-                    ShowMessage("Its entrance is blocked now (red) · paths and guests cannot reach it");
-                Refresh();
-            });
-            rotateButton.gameObject.SetActive(false);
-        }
-
         private void AddTool(PathTool tool, string label, Sprite background, UiGlyph glyph, Color tint)
         {
             RectTransform root = NewRect(label, toolsColumn);
@@ -702,7 +676,7 @@ namespace ResortIsland.UI
             tray.offsetMin = new Vector2(SideMargin, TrayBottom);
             tray.offsetMax = new Vector2(-SideMargin, TrayBottom + TrayHeight);
 
-            BuildTab(tray, Tab.Buildings, "Buildings", hammerIcon, 0);
+            BuildTab(tray, Tab.Buildings, "Zones", hammerIcon, 0);
             BuildTab(tray, Tab.Paths, "Paths", PathTabIcon(), 1);
 
             RectTransform background = NewRect("Background", tray);
@@ -735,14 +709,16 @@ namespace ResortIsland.UI
                     pathCards.Add(new KeyValuePair<PathStyle, Card>(style, card));
                 }
 
-            foreach (BuildingConfig config in resort.Catalog)
-            {
-                if (config == null) continue;
-                BuildingConfig captured = config;
-                Card card = NewCard(buildingContent, config.DisplayName, BuildingThumbnail(config),
-                    config.Footprint.x + "×" + config.Footprint.y, TierColors[0], () => SelectBuilding(captured));
-                buildingCards.Add(new KeyValuePair<BuildingConfig, Card>(config, card));
-            }
+            if (resort.Layout != null)
+                foreach (IslandZone zone in resort.Layout.Zones)
+                {
+                    if (zone == null) continue;
+                    IslandZone captured = zone;
+                    Card card = NewCard(buildingContent, zone.DisplayName, ZoneThumbnail(zone),
+                        zone.IsStarting ? "Start" : "W" + ZoneTerms.AfterWave(zone, GameConfigService.Current),
+                        zone.IsStarting ? TierColors[0] : TierColors[1], () => SelectZone(captured));
+                    zoneCards.Add(new KeyValuePair<IslandZone, Card>(zone, card));
+                }
 
             pathContent.gameObject.SetActive(false);
             scroll.content = buildingContent;
@@ -846,6 +822,13 @@ namespace ResortIsland.UI
         {
             PathStyleCatalog styles = Styles;
             return styles != null ? styles.GetSprite(styles.DefaultStyleId, 1, 15) : null;
+        }
+
+        private Sprite ZoneThumbnail(IslandZone zone)
+        {
+            foreach (BuildingSite site in resort.Layout.SitesIn(zone.Id))
+                if (site.Building != null) return BuildingThumbnail(site.Building);
+            return null;
         }
 
         private static Sprite BuildingThumbnail(BuildingConfig config)

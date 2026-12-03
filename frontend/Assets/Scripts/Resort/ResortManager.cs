@@ -7,7 +7,6 @@ using ResortIsland.Config;
 using ResortIsland.Save;
 using ResortIsland.Characters;
 using ResortIsland.Waves;
-using System;
 
 namespace ResortIsland.Resort
 {
@@ -21,6 +20,8 @@ namespace ResortIsland.Resort
         [Header("Config")]
         [SerializeField] private ResortStartConfig startConfig;
         [SerializeField] private BuildingConfig[] catalog;
+        [Tooltip("Plaza, zones and building sites. Empty = Resources/IslandLayout.")]
+        [SerializeField] private IslandLayout layout;
 
         [Header("Paths")]
         [Tooltip("Its landing cell is the start of the main path. Found automatically when empty.")]
@@ -34,6 +35,14 @@ namespace ResortIsland.Resort
         private readonly List<GameObject> workers = new List<GameObject>();
         private readonly List<NeedConfig> activeNeeds = new List<NeedConfig>();
         private readonly List<PathFootprint> footprints = new List<PathFootprint>();
+        // site id -> the building standing on it
+        private readonly Dictionary<string, PlacedBuilding> bySite = new Dictionary<string, PlacedBuilding>();
+        // every cell of every lot, built or not: paths, guests and the pier keep off them
+        private HashSet<Vector3Int> lotCells = new HashSet<Vector3Int>();
+        // plaza and the main path from the pier: the predefined paths start here
+        private readonly HashSet<Vector3Int> hubCells = new HashSet<Vector3Int>();
+        private readonly List<Vector3Int> routeScratch = new List<Vector3Int>();
+        private SiteRoutes siteRoutes;
 
         private PathNetwork paths;
         // paths are generated once the pier (start of the main path) exists
@@ -49,7 +58,10 @@ namespace ResortIsland.Resort
         public bool PathsReady => pathsReady;
         public PathStyleCatalog PathStyles => pathStyles;
         public IReadOnlyList<GameObject> Workers => workers;
+        public IslandLayout Layout => layout;
         public event Action Moved;
+        /// A building was built on a site, or a zone was unlocked: site markers and menus refresh.
+        public event Action SitesChanged;
 
         // The map used to have its own file; it now lives in the shared save (SaveStore). A legacy file is imported once.
         private string LegacySavePath => Path.Combine(Application.persistentDataPath, "resort_save.json");
@@ -60,6 +72,14 @@ namespace ResortIsland.Resort
 
         private void Awake()
         {
+            if (layout == null) layout = IslandLayout.LoadDefault();
+            if (layout == null)
+                Debug.LogError("ResortManager: island layout not found (Resources/IslandLayout), there are no building sites.");
+            else
+            {
+                lotCells = layout.LotCells();
+                foreach (string error in layout.Validate()) Debug.LogError("IslandLayout: " + error);
+            }
             paths = new PathNetwork(IsPathGround);
             // works without the scene reference too (Assets/Resources/PathStyles.asset)
             if (pathStyles == null) pathStyles = Resources.Load<PathStyleCatalog>("PathStyles");
@@ -84,6 +104,12 @@ namespace ResortIsland.Resort
             if (!LoadGame()) StartNewGame();
 
             Unlocks.OnUnlocked += OnUnlocked;
+            if (layout != null)
+            {
+                SitePlots plots = GetComponent<SitePlots>();
+                if (plots == null) plots = gameObject.AddComponent<SitePlots>();
+                plots.Init(this);
+            }
             IsReady = true;
         }
 
@@ -94,7 +120,11 @@ namespace ResortIsland.Resort
             if (IsReady) SaveGame();
         }
 
-        private void OnUnlocked(string id) => SaveGame();
+        private void OnUnlocked(string id)
+        {
+            SaveGame();
+            SitesChanged?.Invoke();
+        }
 
         private void Update()
         {
@@ -122,22 +152,20 @@ namespace ResortIsland.Resort
             return world;
         }
 
-        /// Footprint origin that puts the given cell in the middle of the footprint.
-        public Vector3Int OriginFor(Vector3Int cell, Vector2Int size)
-            => cell - new Vector3Int(size.x / 2, size.y / 2, 0);
-
         public Vector3Int WorldToCell(Vector3 world) => grid.WorldToCell(world);
 
         public bool IsFree(Vector3Int cell) => IsAreaFree(cell, Vector2Int.one);
 
-        /// Every cell of the footprint is on buildable land and not used by another building.
-        public bool IsAreaFree(Vector3Int origin, Vector2Int size, PlacedBuilding ignore = null)
+        /// Every cell of the footprint is on buildable land and not used by another building. The lots of
+        /// building sites count as used unless allowLots is set: they are kept for their building.
+        public bool IsAreaFree(Vector3Int origin, Vector2Int size, PlacedBuilding ignore = null, bool allowLots = false)
         {
             for (int y = 0; y < size.y; y++)
             for (int x = 0; x < size.x; x++)
             {
                 var cell = new Vector3Int(origin.x + x, origin.y + y, 0);
                 if (occupied.TryGetValue(cell, out var other) && other != ignore) return false;
+                if (!allowLots && lotCells.Contains(cell)) return false;
                 if (groundTilemap != null && !groundTilemap.HasTile(cell)) return false;
                 if (islandGenerator != null &&
                     (!islandGenerator.TryGetTile(cell, out var tile) || !tile.isBuildable)) return false;
@@ -145,52 +173,73 @@ namespace ResortIsland.Resort
             return true;
         }
 
-        /// Free area that covers neither the main path (the pier landing) nor another building's entrance.
-        public bool CanPlaceBuilding(Vector3Int origin, Vector2Int size, PlacedBuilding ignore = null)
-        {
-            if (!IsAreaFree(origin, size, ignore)) return false;
-            for (int y = 0; y < size.y; y++)
-            for (int x = 0; x < size.x; x++)
-            {
-                var cell = new Vector3Int(origin.x + x, origin.y + y, 0);
-                if (paths.IsMain(cell) || IsEntranceOfOther(cell, ignore)) return false;
-            }
-            return true;
-        }
-
-        /// The building fits in this rotation and the cell in front of its door is free land.
-        public bool CanPlaceBuilding(BuildingConfig config, Vector3Int origin, int rotation, PlacedBuilding ignore = null)
-        {
-            if (config == null) return false;
-            Vector2Int size = BuildingRotation.Size(config.Footprint, rotation);
-            return CanPlaceBuilding(origin, size, ignore) &&
-                   IsUsableEntrance(BuildingRotation.EntranceCell(origin, config.Footprint, config.Entrance, rotation), ignore);
-        }
-
         /// A guest can stand there: free buildable land (a path may lie on it).
         public bool IsUsableEntrance(Vector3Int cell, PlacedBuilding ignore = null) => IsAreaFree(cell, Vector2Int.one, ignore);
 
-        private bool IsEntranceOfOther(Vector3Int cell, PlacedBuilding ignore)
+        // ---- building sites ---------------------------------------------------------------------
+
+        /// The cell belongs to the lot of a building site (built or not).
+        public bool IsLot(Vector3Int cell) => lotCells.Contains(cell);
+
+        /// The site whose lot covers the cell, or null.
+        public BuildingSite SiteAt(Vector3Int cell)
         {
-            foreach (var b in buildings)
-                if (b != ignore && b.EntranceCell == cell) return true;
-            return false;
+            if (layout == null || !lotCells.Contains(cell)) return null;
+            foreach (BuildingSite site in layout.Sites)
+                if (site != null && site.Contains(cell)) return site;
+            return null;
         }
 
-        /// Rotation whose entrance is usable and closest to the target (e.g. the island centre); fallback if none fits.
-        public int BestRotation(BuildingConfig config, Vector3Int origin, Vector3Int towards, PlacedBuilding ignore = null, int fallback = 0)
+        public PlacedBuilding BuildingOn(string siteId)
+            => siteId != null && bySite.TryGetValue(siteId, out var building) && building != null ? building : null;
+
+        public bool IsSiteBuilt(BuildingSite site) => site != null && BuildingOn(site.Id) != null;
+
+        /// The zone is open: a starting zone, or one whose unlock the player has.
+        public bool IsZoneUnlocked(IslandZone zone) => zone != null && Unlocks.Has(zone.UnlockId);
+
+        /// The site is empty, its zone is open and it has a building to put there.
+        public bool CanBuildOnSite(BuildingSite site)
+            => site != null && site.Building != null && site.Building.Prefab != null && !IsSiteBuilt(site) &&
+               IsZoneUnlocked(layout != null ? layout.ZoneOf(site) : null);
+
+        /// Builds the site's building on its lot, lays its path from the plaza and adds the worker that comes
+        /// with it (there is always one worker less than buildings). The caller pays for it.
+        public bool TryBuildOnSite(BuildingSite site)
         {
-            int best = -1;
-            float bestDistance = float.MaxValue;
-            for (int r = 0; r < BuildingRotation.Count; r++)
+            if (!CanBuildOnSite(site))
             {
-                if (!CanPlaceBuilding(config, origin, r, ignore)) continue;
-                float distance = (BuildingRotation.EntranceCell(origin, config.Footprint, config.Entrance, r) - towards).sqrMagnitude;
-                if (distance >= bestDistance) continue;
-                bestDistance = distance;
-                best = r;
+                Debug.Log("Na stavenisko " + (site != null ? site.Id : "?") + " sa nedá stavať: je zamknuté alebo už postavené.");
+                return false;
             }
-            return best < 0 ? fallback : best;
+
+            PlacedBuilding placed = PlaceOnSite(site);
+            if (placed == null) return false;
+
+            if (pathsReady)
+            {
+                LaySiteRoute(placed);
+                paths.Reconnect(Footprints(), new HashSet<object> { placed });
+            }
+            SyncWorkers();
+            SaveGame();
+            SitesChanged?.Invoke();
+            return true;
+        }
+
+        private PlacedBuilding PlaceOnSite(BuildingSite site)
+            => PlaceBuilding(site.Building, site.Origin, site.Rotation, false, site.Id);
+
+        /// Starting zones are always built: a new game, or a save that lacks one of their buildings.
+        private void BuildStartingSites()
+        {
+            if (layout == null) return;
+            foreach (BuildingSite site in layout.Sites)
+            {
+                if (site == null || site.Building == null || IsSiteBuilt(site)) continue;
+                IslandZone zone = layout.ZoneOf(site);
+                if (zone != null && zone.IsStarting) PlaceOnSite(site);
+            }
         }
 
         public IReadOnlyList<PlacedBuilding> Buildings => buildings;
@@ -206,41 +255,15 @@ namespace ResortIsland.Resort
             return count;
         }
 
-        public bool CanBuild(BuildingConfig config)
-            => config != null && Unlocks.Has(config.UnlockId) && CountOf(config) < config.MaxCount;
-
-        public bool TryPlaceBuilding(BuildingConfig config, Vector3Int cell, int rotation = 0)
-        {
-            if (!CanBuild(config))
-            {
-                Debug.Log("Budovu nemožno položiť: nie je odomknutá alebo už dosiahla limit.");
-                return false;
-            }
-            if (!CanPlaceBuilding(config, cell, rotation))
-            {
-                Debug.Log("Budovu nemožno položiť: bunka " + cell + " je obsadená alebo vchod nevedie na voľnú zem.");
-                return false;
-            }
-
-            var connected = ConnectedBuildings();
-            var placed = PlaceBuilding(config, cell, rotation, false);
-            if (placed == null) return false;
-
-            UpdatePaths(connected, placed);
-            SyncWorkers();
-            SaveGame();
-            return true;
-        }
-
-        /// origin = lowest x/y cell of the building footprint.
-        public PlacedBuilding PlaceBuilding(BuildingConfig config, Vector3Int origin, int rotation = 0, bool save = true)
+        /// origin = lowest x/y cell of the building footprint. Buildings go on sites: use TryBuildOnSite.
+        public PlacedBuilding PlaceBuilding(BuildingConfig config, Vector3Int origin, int rotation = 0, bool save = true, string siteId = null)
         {
             if (config == null || config.Prefab == null)
             {
                 Debug.LogError("PlaceBuilding: budova nemá priradený prefab.");
                 return null;
             }
-            if (!IsAreaFree(origin, BuildingRotation.Size(config.Footprint, rotation)))
+            if (!IsAreaFree(origin, BuildingRotation.Size(config.Footprint, rotation), null, true))
                 Debug.LogWarning("PlaceBuilding: oblasť od bunky " + origin + " je obsadená.");
 
             var go = Instantiate(config.Prefab);
@@ -249,68 +272,15 @@ namespace ResortIsland.Resort
 
             placed.Init(config);
             placed.SetRotation(rotation);
+            placed.SiteId = siteId;
             placed.gameObject.AddComponent<BuildingOccupancy>().Init(config);
             Register(placed, origin);
             buildings.Add(placed);
+            if (siteId != null) bySite[siteId] = placed;
 
             if (save) SaveGame();
             return placed;
         }
-
-        /// The building's generated path is deleted and generated again from the new position;
-        /// buildings whose path the move cut off are reconnected.
-        public void MoveBuilding(PlacedBuilding building, Vector3Int newOrigin) => MoveBuilding(building, newOrigin, building.Rotation);
-
-        /// Moves and / or turns a building (the caller checked CanPlaceBuilding).
-        public void MoveBuilding(PlacedBuilding building, Vector3Int newOrigin, int rotation)
-        {
-            var connected = ConnectedBuildings();
-            Unregister(building);
-            building.SetRotation(rotation);
-            Register(building, newOrigin);
-            UpdatePaths(connected, building);
-            SaveGame();
-        }
-
-        /// Turns a building in place to the next rotation whose footprint fits. The entrance may end up
-        /// blocked (check IsUsableEntrance): the player decides, paths simply cannot reach a blocked door.
-        public bool TryRotateBuilding(PlacedBuilding building)
-        {
-            if (building == null) return false;
-            for (int step = 1; step < BuildingRotation.Count; step++)
-            {
-                int rotation = BuildingRotation.Normalize(building.Rotation + step);
-                Vector2Int size = BuildingRotation.Size(building.Config.Footprint, rotation);
-                if (!CanPlaceBuilding(building.Cell, size, building)) continue;
-                MoveBuilding(building, building.Cell, rotation);
-                return true;
-            }
-            return false;
-        }
-
-        /// Rotation that turns the door towards the nearest path (towards the island centre when there
-        /// are no paths yet), among the rotations that fit with a usable entrance.
-        public int AutoRotation(BuildingConfig config, Vector3Int origin, PlacedBuilding ignore = null, int fallback = 0)
-        {
-            Vector2Int size = config.Footprint;
-            Vector3 centre = origin + new Vector3(size.x * 0.5f, size.y * 0.5f, 0f);
-            Vector3Int towards = Vector3Int.zero;
-            float best = float.MaxValue;
-            foreach (var pair in paths.Cells)
-            {
-                // the building's own generated path is about to move with it
-                if (ignore != null && pair.Value.Kind == PathKind.Auto && Equals(pair.Value.Owner, ignore)) continue;
-                float distance = (pair.Key - centre).sqrMagnitude;
-                if (distance >= best) continue;
-                best = distance;
-                towards = pair.Key;
-            }
-            return BestRotation(config, origin, towards, ignore, fallback);
-        }
-
-        /// Snaps a building back to its stored position (e.g. after a cancelled drag).
-        public void RefreshPosition(PlacedBuilding building)
-            => building.SetCell(building.Cell, FootprintToWorld(building.Cell, building.Footprint));
 
         private void Register(PlacedBuilding building, Vector3Int origin)
         {
@@ -403,8 +373,8 @@ namespace ResortIsland.Resort
         private void InitPaths()
         {
             pathsReady = true;
-            if (pier != null && pier.HasDock)
-                paths.SetMain(pier.Dock.LandingCell, PathFinder.DirectionBit(pier.Dock.Seaward));
+            BuildHub();
+            PlanSiteRoutes();
 
             if (!pathsGenerated)
             {
@@ -413,21 +383,78 @@ namespace ResortIsland.Resort
             }
         }
 
+        /// The hub the predefined paths start from: the plaza and the main path from the pier landing to it.
+        /// Both are main path (they cannot be erased) and come from the layout and the pier, so they are not saved.
+        private void BuildHub()
+        {
+            hubCells.Clear();
+            if (layout != null)
+                foreach (Vector3Int cell in layout.PlazaCells())
+                    if (IsPathGround(cell) || paths.IsMain(cell))
+                    {
+                        paths.SetMain(cell, 0);
+                        hubCells.Add(cell);
+                    }
+
+            if (pier == null || !pier.HasDock) return;
+            Vector3Int landing = pier.Dock.LandingCell;
+            paths.SetMain(landing, PathFinder.DirectionBit(pier.Dock.Seaward));
+            hubCells.Add(landing);
+            if (layout == null || hubCells.Count <= 1) return;
+
+            var plaza = new HashSet<Vector3Int>(layout.PlazaCells());
+            if (!PathFinder.TryFind(new[] { landing }, c => IsPathGround(c) || paths.IsMain(c), plaza.Contains, routeScratch))
+            {
+                Debug.LogWarning("Chodník: od mola k námestiu nevedie cesta.");
+                return;
+            }
+            foreach (Vector3Int cell in routeScratch)
+            {
+                if (hubCells.Contains(cell)) continue;
+                paths.SetMain(cell, 0);
+                hubCells.Add(cell);
+            }
+        }
+
+        // Plans the path of every site, built or not, in the layout's order: the same site always gets the
+        // same path, whatever order its buildings come in.
+        private void PlanSiteRoutes()
+        {
+            siteRoutes = null;
+            if (layout == null || hubCells.Count == 0) return;
+            var entrances = new List<KeyValuePair<string, Vector3Int>>();
+            foreach (BuildingSite site in layout.Sites)
+                if (site != null && site.Building != null)
+                    entrances.Add(new KeyValuePair<string, Vector3Int>(site.Id, site.Entrance));
+            siteRoutes = SiteRoutes.Plan(entrances, hubCells, IsRouteGround);
+        }
+
+        // land a planned path may cross: free land outside the lots (built buildings stand on lots)
+        private bool IsRouteGround(Vector3Int cell)
+            => !lotCells.Contains(cell) && islandGenerator != null &&
+               islandGenerator.TryGetTile(cell, out var tile) && tile.isBuildable;
+
+        private void LaySiteRoute(PlacedBuilding building)
+        {
+            if (siteRoutes == null || building == null || !siteRoutes.TryGetRoute(building.SiteId, routeScratch)) return;
+            paths.AddRoute(new PathFootprint(building, building.Cell, building.Footprint, building.EntranceCell), routeScratch);
+        }
+
         private void GenerateAllPaths()
         {
             var all = new HashSet<object>();
-            foreach (var b in buildings) all.Add(b);
+            foreach (var b in buildings)
+            {
+                all.Add(b);
+                LaySiteRoute(b);
+            }
+            // a building without a planned path (or whose path is cut) is connected the old way
             paths.Reconnect(Footprints(), all);
             pathsGenerated = true;
         }
 
         private HashSet<object> ConnectedBuildings()
             => pathsReady ? paths.ConnectedOwners(Footprints()) : null;
-
-        private void UpdatePaths(HashSet<object> connectedBefore, PlacedBuilding rebuild)
-        {
-            if (pathsReady) paths.Reconnect(Footprints(), connectedBefore, rebuild);
-        }
 
         private List<PathFootprint> Footprints()
         {
@@ -442,22 +469,8 @@ namespace ResortIsland.Resort
             ClearWorld();
             Unlocks.Reset();
 
-            foreach (var sb in startConfig.StartingBuildings)
-            {
-                if (sb.Building == null) continue;
-
-                // The island generator decides where the building goes; the configured cell is the fallback.
-                Vector3Int cell = sb.Cell;
-                if (sb.AutoPlace && islandGenerator != null)
-                {
-                    if (islandGenerator.TryFindSite(sb.Building.Footprint, sb.Building.PreferShore, out var site))
-                        cell = site;
-                    else
-                        Debug.LogWarning("Na ostrove sa nenašlo miesto pre " + sb.Building.Id + ", použije sa bunka " + cell);
-                }
-                // door towards the middle of the island, never into the water
-                PlaceBuilding(sb.Building, cell, BestRotation(sb.Building, cell, Vector3Int.zero), false);
-            }
+            // the starting zones of the island layout (ResortStartConfig.StartingBuildings are not used any more)
+            BuildStartingSites();
 
             SetupNeedsAndWorkers();
             if (pathsReady) GenerateAllPaths();
@@ -483,6 +496,7 @@ namespace ResortIsland.Resort
                 save.buildings.Add(new BuildingSave
                 {
                     buildingId = b.Config.Id,
+                    siteId = b.SiteId,
                     cellX = b.Cell.x,
                     cellY = b.Cell.y,
                     rotation = b.Rotation,
@@ -490,6 +504,7 @@ namespace ResortIsland.Resort
                 });
             }
             save.buildingVersion = BuildingVersion;
+            save.siteLayoutVersion = SiteLayoutVersion;
             save.unlocks.AddRange(Unlocks.All);
 
             save.pathsGenerated = pathsGenerated;
@@ -540,6 +555,7 @@ namespace ResortIsland.Resort
                     {
                         instanceId = "building_" + i.ToString("D3"),
                         buildingId = building.Config.Id,
+                        siteId = building.SiteId,
                         cellX = building.Cell.x,
                         cellY = building.Cell.y,
                         rotation = building.Rotation,
@@ -612,8 +628,9 @@ namespace ResortIsland.Resort
                 return false;
             }
 
-            var footprintCells = new HashSet<Vector3Int>();
+            var usedSites = new HashSet<string>();
             var instanceIds = new HashSet<string>(System.StringComparer.Ordinal);
+            var sitesToBuild = new List<BuildingSite>();
             foreach (BuildingSave buildingSave in layout.buildings)
             {
                 if (buildingSave == null)
@@ -640,36 +657,28 @@ namespace ResortIsland.Resort
                     return false;
                 }
 
-                int rotation = BuildingRotation.Normalize(buildingSave.rotation);
-                Vector2Int size = BuildingRotation.Size(config.Footprint, rotation);
-                var origin = new Vector3Int(buildingSave.cellX, buildingSave.cellY, 0);
-                for (int y = 0; y < size.y; y++)
-                for (int x = 0; x < size.x; x++)
+                BuildingSite site = FindSiteFor(buildingSave);
+                if (site == null)
                 {
-                    var cell = new Vector3Int(origin.x + x, origin.y + y, 0);
-                    if (!footprintCells.Add(cell))
-                    {
-                        error = "Saved buildings overlap at tile " + cell.x + "," + cell.y + ".";
-                        return false;
-                    }
-                    if (!IsLayoutCellValid(cell))
-                    {
-                        error = "A saved building is outside the map or on unbuildable ground at " +
-                                cell.x + "," + cell.y + ".";
-                        return false;
-                    }
+                    error = "A saved " + buildingSave.buildingId + " does not stand on a building site of this island.";
+                    return false;
                 }
+                if (!usedSites.Add(site.Id))
+                {
+                    error = "Saved buildings overlap on site " + site.Id + ".";
+                    return false;
+                }
+                sitesToBuild.Add(site);
             }
 
             ClearWorld();
-            foreach (BuildingSave buildingSave in layout.buildings)
+            // sitesToBuild[i] is the site of layout.buildings[i]
+            for (int i = 0; i < sitesToBuild.Count; i++)
             {
-                BuildingConfig config = FindConfig(buildingSave.buildingId);
-                int rotation = BuildingRotation.Normalize(buildingSave.rotation);
-                var origin = new Vector3Int(buildingSave.cellX, buildingSave.cellY, 0);
-                PlacedBuilding placed = PlaceBuilding(config, origin, rotation, false);
-                if (placed != null) placed.SetLevel(buildingSave.level);
+                PlacedBuilding placed = PlaceOnSite(sitesToBuild[i]);
+                if (placed != null) placed.SetLevel(layout.buildings[i].level);
             }
+            BuildStartingSites();
 
             if (pathsReady)
             {
@@ -681,18 +690,19 @@ namespace ResortIsland.Resort
             return true;
         }
 
-        private bool IsLayoutCellValid(Vector3Int cell)
+        /// The site a saved building stands on: by its site id, else (saves from before sites) the site of
+        /// that building type at the same cell.
+        private BuildingSite FindSiteFor(BuildingSave save)
         {
-            if (groundTilemap != null && !groundTilemap.HasTile(cell))
-                return false;
-            if (islandGenerator != null)
-            {
-                if (!islandGenerator.TryGetTile(cell, out TileData tile))
-                    return false;
-                if (!tile.isBuildable)
-                    return false;
-            }
-            return true;
+            if (layout == null || save == null) return null;
+            BuildingSite site = layout.FindSite(save.siteId);
+            if (site != null)
+                return site.Building != null && site.Building.Id == save.buildingId ? site : null;
+            foreach (BuildingSite candidate in layout.Sites)
+                if (candidate != null && candidate.Building != null && candidate.Building.Id == save.buildingId &&
+                    candidate.Origin == new Vector3Int(save.cellX, save.cellY, 0))
+                    return candidate;
+            return null;
         }
 
         private bool LoadGame()
@@ -712,35 +722,29 @@ namespace ResortIsland.Resort
 
             // index = position in save.buildings (path owners refer to it), null = skipped
             var loaded = new List<PlacedBuilding>();
+            bool onSites = save.siteLayoutVersion >= SiteLayoutVersion;
             foreach (var b in save.buildings)
             {
-                var config = FindConfig(b.buildingId);
-                if (config == null)
+                BuildingSite site = onSites ? FindSiteFor(b) : FirstFreeSiteFor(b.buildingId, save.unlocks);
+                if (site == null || IsSiteBuilt(site))
                 {
-                    Debug.LogWarning("Neznáma budova v uložení: " + b.buildingId);
+                    // a building type that is not in the catalog any more, or more of one than the island has sites for
+                    Debug.LogWarning("Uložená budova " + b.buildingId + " nemá stavenisko na ostrove, vynechá sa.");
                     loaded.Add(null);
                     continue;
                 }
-
-                var origin = new Vector3Int(b.cellX, b.cellY, 0);
-                int rotation = BuildingRotation.Normalize(b.rotation);
-                if (!IsAreaFree(origin, BuildingRotation.Size(config.Footprint, rotation)))
-                {
-                    // e.g. a save from before buildings had footprints or from a different island layout
-                    Debug.LogWarning("Uložená budova " + b.buildingId + " nepasuje na ostrov, začína sa nová hra.");
-                    ClearWorld();
-                    return false;
-                }
-                // saves from before rotations: turn the door towards the island centre
-                if (save.buildingVersion < BuildingVersion || !CanPlaceBuilding(config, origin, rotation))
-                    rotation = BestRotation(config, origin, Vector3Int.zero, null, rotation);
-                PlacedBuilding placed = PlaceBuilding(config, origin, rotation, false);
+                PlacedBuilding placed = PlaceOnSite(site);
                 if (placed != null) placed.SetLevel(b.level);
                 loaded.Add(placed);
             }
+            BuildStartingSites();
 
-            LoadPaths(save, loaded);
+            // a save from the free-placement days keeps its buildings and unlocks; its paths led to the old
+            // spots, so they are generated again from the plaza
+            if (onSites) LoadPaths(save, loaded);
+            else Debug.Log("Uloženie z obdobia voľného stavania: budovy presunuté na staveniská, chodníky sa vygenerujú znova.");
             SetupNeedsAndWorkers();
+            if (!onSites) SaveGame();
             Debug.Log($"Načítaná hra: {buildings.Count} budov");
 
             if (fromLegacyFile && store != null && store.IsLoaded)
@@ -775,6 +779,21 @@ namespace ResortIsland.Resort
             catch (IOException e) { Debug.LogWarning("Starý resort_save.json sa nepodarilo premenovať: " + e.Message); }
         }
         
+        /// For saves from before the building sites: the first site of that building type that is still empty,
+        /// in a starting zone or in a zone the save had unlocked.
+        private BuildingSite FirstFreeSiteFor(string buildingId, List<string> unlocks)
+        {
+            if (layout == null) return null;
+            foreach (BuildingSite site in layout.Sites)
+            {
+                if (site == null || site.Building == null || site.Building.Id != buildingId || IsSiteBuilt(site)) continue;
+                IslandZone zone = layout.ZoneOf(site);
+                if (zone != null && (zone.IsStarting || (unlocks != null && unlocks.Contains(zone.UnlockId))))
+                    return site;
+            }
+            return null;
+        }
+
         private void LoadPaths(ResortSave save, List<PlacedBuilding> loaded)
         {
             pathsGenerated = save.pathsGenerated;
@@ -801,6 +820,8 @@ namespace ResortIsland.Resort
         private const int PathStyleVersion = 1;
         // 1 = buildings have a rotation and an entrance
         private const int BuildingVersion = 1;
+        // 1 = buildings stand on IslandLayout sites
+        private const int SiteLayoutVersion = 1;
 
         // version 0 stored 1 = -x, 2 = +x, 4 = -y, 8 = +y
         private static int ConvertOldMask(int old)
@@ -1000,6 +1021,7 @@ namespace ResortIsland.Resort
             var connected = ConnectedBuildings();
             Unregister(building);
             buildings.Remove(building);
+            if (building.SiteId != null) bySite.Remove(building.SiteId);
             Destroy(building.gameObject);
             if (pathsReady) paths.Reconnect(Footprints(), connected);
             SyncWorkers();
@@ -1016,6 +1038,7 @@ namespace ResortIsland.Resort
                 Destroy(b.gameObject);
             }
             buildings.Clear();
+            bySite.Clear();
             occupied.Clear();
             pathEditSnapshot = null;
             paths.Clear();

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using ResortIsland.Config;
 
 namespace ResortIsland.Resort
 {
@@ -66,12 +67,12 @@ namespace ResortIsland.Resort
         [Header("Grid")]
         [Tooltip("Isometric Grid the island is drawn on. Found automatically when empty.")]
         [SerializeField] private Grid grid;
-        [SerializeField, Min(1)] private int mapWidth = 32;
-        [SerializeField, Min(1)] private int mapHeight = 32;
+        [SerializeField, Min(1)] private int mapWidth = 48;
+        [SerializeField, Min(1)] private int mapHeight = 48;
         [SerializeField] private int seed = 1337;
 
         [Header("Island shape")]
-        [SerializeField, Range(0.1f, 0.49f)] private float islandRadius = 0.40f;
+        [SerializeField, Range(0.1f, 0.49f)] private float islandRadius = 0.42f;
         [SerializeField, Range(0f, 0.2f)] private float coastlineIrregularity = 0.07f;
         [SerializeField, Min(0.01f)] private float noiseScale = 1.8f;
         [SerializeField, Min(0f)] private float beachWidth = 0.055f;
@@ -79,6 +80,10 @@ namespace ResortIsland.Resort
         [SerializeField] private bool grassBuildable = true;
         [Tooltip("Water this many cells from the shore (or closer) is drawn as shallow water.")]
         [SerializeField, Min(0)] private int shallowRange = 2;
+
+        [Header("Layout")]
+        [Tooltip("Building sites and plaza; their cells are always buildable land. Empty = Resources/IslandLayout.")]
+        [SerializeField] private IslandLayout layout;
 
         [Header("Terrain sprites (ResortEmpire/Sprites/Terrain/Terrain.png)")]
         [Tooltip("Variants R0-R3 of each surface; a variant is picked per cell from the seed.")]
@@ -178,12 +183,39 @@ namespace ResortIsland.Resort
                 }
             }
 
+            ApplyLayoutLand();
             MarkShallowWater();
             ComputeShoreDistance();
             foreach (TileData tile in tiles) LayerFor(tile.terrainType).Add(tile);
 
             BuildMesh();
             Validate();
+        }
+
+        public IslandLayout Layout
+        {
+            get
+            {
+                if (layout == null) layout = IslandLayout.LoadDefault();
+                return layout;
+            }
+        }
+
+        // The designed layout must not depend on the coastline noise: every plaza and lot cell (with the ring
+        // around a lot, where its entrance lies) becomes buildable land. Water turns into beach (sand), so a
+        // lot near the coast reads as a shore lot.
+        private void ApplyLayoutLand()
+        {
+            IslandLayout islandLayout = Layout;
+            if (islandLayout == null) return;
+            TerrainType beach = sandBuildable || !grassBuildable ? TerrainType.Sand : TerrainType.Grass;
+            foreach (Vector3Int cell in islandLayout.LandCells())
+            {
+                if (!TryGetTile(cell, out TileData tile) || tile.isBuildable) continue;
+                tile.terrainType = tile.isLand && grassBuildable ? TerrainType.Grass : beach;
+                tile.isLand = true;
+                tile.isBuildable = IsTerrainBuildable(tile.terrainType);
+            }
         }
 
         private bool ResolveGrid()
