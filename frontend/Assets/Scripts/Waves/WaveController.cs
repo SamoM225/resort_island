@@ -27,6 +27,8 @@ namespace ResortIsland.Waves
         private WaveTicker waveTicker;
         private WaveWaits waveWaits;
         private WaveScoreReport waveScoreReport;
+        private WaveNeedsProgress needsProgress;
+        private WorkerMoveMetric workerMoveMetric;
         private ResortManager resort;
         private GameConfigs configs;
 
@@ -36,6 +38,7 @@ namespace ResortIsland.Waves
         public List<IBuildingQueue> BuildingQueues { get; } = new List<IBuildingQueue>();
         public WaveBuildings Buildings { get; private set; }
         public NeedStates NeedStates { get; private set; }
+        public INeedsProgress NeedsProgress => needsProgress;
         /// The UPGRADE step after Wave Complete. Screens hook in with UpgradeStep.Add: S5 (suggested
         /// upgrade, Order 100); an area unlock (S9) should add itself after it.
         public UpgradeStep UpgradeStep { get; } = new UpgradeStep();
@@ -99,6 +102,8 @@ namespace ResortIsland.Waves
             waveWaits?.Dispose();
             waveScoreReport?.Dispose();
             NeedStates?.Dispose();
+            needsProgress?.Dispose();
+            workerMoveMetric?.Dispose();
             stateMachine.Changed -= OnStateChanged;
             if (resort != null)
             {
@@ -226,9 +231,14 @@ namespace ResortIsland.Waves
                 return;
             }
 
-            waveCompletionTracker = waveWaits != null
-                ? new WaveCompletionTracker(stateMachine, analytics, new WaveRatingMetric(waveWaits))
-                : new WaveCompletionTracker(stateMachine, analytics);
+            var metrics = new List<IWaveMetric>();
+            if (waveWaits != null) metrics.Add(new WaveRatingMetric(waveWaits));
+            if (resort != null)
+            {
+                workerMoveMetric = new WorkerMoveMetric(stateMachine, resort);
+                metrics.Add(workerMoveMetric);
+            }
+            waveCompletionTracker = new WaveCompletionTracker(stateMachine, analytics, metrics.ToArray());
         }
 
         private void BindArrival()
@@ -261,6 +271,7 @@ namespace ResortIsland.Waves
                 needId => ActiveNeeds().Contains(needId),
                 configs.WaveSystem.BottleneckThreshold, configs.WaveSystem.BottleneckHysteresisS);
             NeedStates.Changed += LogNeedState;
+            needsProgress = new WaveNeedsProgress(stateMachine, Buildings);
             waveWaits = new WaveWaits(stateMachine, WaveRating.From(configs), Buildings);
             IBackendClient client = new UnityBackendClient();
             waveScoreReport = new WaveScoreReport(stateMachine, waveWaits, new WaveResultReporter(client, new AnonymousPlayerAuth(client, new PlayerPrefsTokenStore())));
