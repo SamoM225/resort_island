@@ -153,13 +153,17 @@ namespace ResortIsland.Tests
         [Test]
         public void EveryZone_KeepsTheWorkerDeficitAtOne()
         {
+            // workers = economy.starting_workers + workers_added of every bought zone (unlocks config)
+            GameTuning tuning = new GameTuning(GameConfigs.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "Tests/EditMode/Fixtures/configs_response.json"))));
+            var bought = new HashSet<string>();
             int buildings = layout.Sites.Count(site => layout.ZoneOf(site).IsStarting);
-            Assert.AreEqual(2, WorkerAssignment.RequiredWorkerCount(buildings), "Start: 3 buildings, 2 workers.");
+            Assert.AreEqual(2, WorkerAssignment.RequiredWorkerCount(buildings, tuning.Workers(bought.Contains)), "Start: 3 buildings, 2 workers.");
 
             foreach (IslandZone zone in layout.Zones.Where(zone => !zone.IsStarting))
             {
+                bought.Add(zone.UnlockId);
                 buildings += layout.SitesIn(zone.Id).Count();
-                Assert.AreEqual(buildings - 1, WorkerAssignment.RequiredWorkerCount(buildings),
+                Assert.AreEqual(buildings - 1, WorkerAssignment.RequiredWorkerCount(buildings, tuning.Workers(bought.Contains)),
                     zone.Id + " has to bring its worker along.");
             }
         }

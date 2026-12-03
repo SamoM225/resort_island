@@ -238,7 +238,9 @@ namespace ResortIsland.UI
                 ShowMessage("Not enough coins · remove some tiles or press X to undo");
                 return false;
             }
+            int value = resort.PendingPathValue;
             resort.CommitPathEdit();
+            economy?.AddResortValue(value);
             return true;
         }
 
@@ -283,7 +285,7 @@ namespace ResortIsland.UI
             {
                 resort.BeginPathEdit();
                 PathStyle style = Styles.Find(selectedStyle);
-                if (style == null || !style.IsUnlocked(ReachedWave)) style = FirstUnlockedStyle();
+                if (style == null || !IsUnlocked(style)) style = FirstUnlockedStyle();
                 SelectStyle(style);
                 SelectTool(PathTool.Draw);
             }
@@ -292,10 +294,12 @@ namespace ResortIsland.UI
             return true;
         }
 
+        private bool IsUnlocked(PathStyle style) => resort.IsPathStyleUnlocked(style.Id, ReachedWave);
+
         private PathStyle FirstUnlockedStyle()
         {
             foreach (PathStyle style in Styles.Styles)
-                if (style != null && style.IsUnlocked(ReachedWave)) return style;
+                if (style != null && IsUnlocked(style)) return style;
             return Styles.FindOrDefault(null);
         }
 
@@ -311,9 +315,9 @@ namespace ResortIsland.UI
         private void SelectStyle(PathStyle style)
         {
             if (style == null) return;
-            if (!style.IsUnlocked(ReachedWave))
+            if (!IsUnlocked(style))
             {
-                ShowMessage(style.DisplayName + " unlocks at wave " + style.UnlockWave);
+                ShowMessage(style.DisplayName + " unlocks at wave " + resort.Tuning.PathUnlockWave(style.Id));
                 return;
             }
 
@@ -437,12 +441,12 @@ namespace ResortIsland.UI
             foreach (var pair in pathCards)
             {
                 PathStyle style = pair.Key;
-                bool locked = !style.IsUnlocked(wave);
+                bool locked = !resort.IsPathStyleUnlocked(style.Id, wave);
                 int state = locked ? 2 : style.Id == selectedStyle ? 1 : 0;
                 if (SetCardState(pair.Value, state))
                 {
-                    int price = style.CostPerTile(1);
-                    pair.Value.Price.text = locked ? "Wave " + style.UnlockWave : price == 0 ? "Free" : price + "/tile";
+                    int price = resort.PathCostPerTile(style.Id, 1);
+                    pair.Value.Price.text = locked ? "Wave " + resort.Tuning.PathUnlockWave(style.Id) : price == 0 ? "Free" : price + "/tile";
                     pair.Value.PriceIcon.sprite = locked ? padlockIcon : coinIcon;
                 }
             }
@@ -459,7 +463,9 @@ namespace ResortIsland.UI
             }
             PathStyleLevel level = selected?.Level(selectedLevel);
             levelName.text = level != null ? level.Name : "";
-            levelDescription.text = level != null ? level.Description : "";
+            levelDescription.text = level != null
+                ? PathStyleLevel.Describe(resort.Tuning.PathLevel(selected.Id, selected.ClampLevel(selectedLevel)))
+                : "";
 
             foreach (ToolButton tool in tools)
             {
