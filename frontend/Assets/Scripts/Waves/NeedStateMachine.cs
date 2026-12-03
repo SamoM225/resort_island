@@ -10,7 +10,7 @@ namespace ResortIsland.Waves
         private int growthFrom = -1;
         private double growthSeconds;
 
-        public NeedStateMachine(int threshold, double hysteresisSeconds)
+        public NeedStateMachine(int threshold, double hysteresisSeconds, bool unlocked)
         {
             if (threshold < 0)
                 throw new ArgumentOutOfRangeException(nameof(threshold), "The threshold cannot be negative.");
@@ -19,29 +19,43 @@ namespace ResortIsland.Waves
 
             this.threshold = threshold;
             hysteresis = hysteresisSeconds;
+            State = unlocked ? NeedState.Ok : NeedState.Locked;
         }
 
-        public NeedState State { get; private set; } = NeedState.Ok;
+        public NeedState State { get; private set; }
 
-        public void Tick(int queue, double seconds)
+        public void Unlock()
+        {
+            if (State == NeedState.Locked)
+                Enter(NeedState.Ok);
+        }
+
+        public void Tick(int queue, int seated, bool arrivalsClosed, double seconds)
         {
             if (queue < 0)
                 throw new ArgumentOutOfRangeException(nameof(queue), "A queue cannot be negative.");
+            if (seated < 0)
+                throw new ArgumentOutOfRangeException(nameof(seated), "Seated guests cannot be negative.");
             if (seconds < 0 || double.IsNaN(seconds))
                 throw new ArgumentOutOfRangeException(nameof(seconds), "Time cannot go back.");
 
+            bool served = arrivalsClosed && queue == 0 && seated == 0;
             switch (State)
             {
                 case NeedState.Ok:
                     if (Overloaded(queue, seconds))
                         Enter(NeedState.Bottleneck);
+                    else if (served)
+                        Enter(NeedState.Satisfied);
                     break;
                 case NeedState.Bottleneck:
                     if (queue < lastQueue)
                         Enter(NeedState.Recovering);
                     break;
                 case NeedState.Recovering:
-                    if (queue <= threshold)
+                    if (served)
+                        Enter(NeedState.Satisfied);
+                    else if (queue <= threshold)
                         Enter(NeedState.Ok);
                     else if (Overloaded(queue, seconds))
                         Enter(NeedState.Bottleneck);
