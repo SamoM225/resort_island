@@ -89,5 +89,57 @@ namespace ResortIsland.Tests
         {
             Assert.Throws<ArgumentException>(() => new WaveBuildings(new[] { OneSeat("drinks"), OneSeat("drinks") }));
         }
+
+        [Test]
+        public void SetStaffed_StaffsOnlyTheListedNeeds()
+        {
+            BuildingService bar = OneSeat("drinks");
+            BuildingService restaurant = OneSeat("food");
+            WaveBuildings buildings = new WaveBuildings(new[] { bar, restaurant });
+
+            buildings.SetStaffed(new HashSet<string> { "food" });
+
+            Assert.IsFalse(bar.Staffed);
+            Assert.IsTrue(restaurant.Staffed);
+        }
+
+        [Test]
+        public void SetStaffed_EmptyBuildingServesSlower()
+        {
+            BuildingService bar = OneSeat("drinks");
+            BuildingService restaurant = OneSeat("food");
+            WaveBuildings buildings = new WaveBuildings(new[] { bar, restaurant });
+            buildings.SetStaffed(new HashSet<string> { "food" });
+            buildings.Arrive("drinks");
+            buildings.Arrive("food");
+
+            buildings.Tick(12.0);
+
+            Assert.IsTrue(restaurant.IsClear, "The staffed building serves a guest in service_time.");
+            Assert.AreEqual(1, bar.Seated, "The empty building is still serving at utilization_empty.");
+        }
+
+        [Test]
+        public void SetStaffed_WorkerMoveSpeedsUpSeatedGuestAtOnce()
+        {
+            BuildingService bar = OneSeat("drinks");
+            WaveBuildings buildings = new WaveBuildings(new[] { bar });
+            buildings.SetStaffed(new HashSet<string>());
+            buildings.Arrive("drinks");
+            buildings.Tick(6.0);
+
+            buildings.SetStaffed(new HashSet<string> { "drinks" });
+            buildings.Tick(10.5);
+
+            Assert.IsTrue(bar.IsClear, "After the move the seated guest finishes at full speed, not at utilization_empty.");
+        }
+
+        [Test]
+        public void SetStaffed_NoListThrows()
+        {
+            WaveBuildings buildings = new WaveBuildings(new[] { OneSeat("drinks") });
+
+            Assert.Throws<ArgumentNullException>(() => buildings.SetStaffed(null));
+        }
     }
 }

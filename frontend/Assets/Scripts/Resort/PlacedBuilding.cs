@@ -13,6 +13,8 @@ namespace ResortIsland.Resort
         public Vector3Int Cell { get; private set; }
         /// 0…3, see BuildingRotation.
         public int Rotation { get; private set; }
+        /// Upgrade level, 1 = as built. It changes only the seats and the sprite (see BuildingUpgradeService).
+        public int Level { get; private set; } = 1;
         /// Footprint in the current rotation.
         public Vector2Int Footprint => Config != null ? BuildingRotation.Size(Config.Footprint, Rotation) : Vector2Int.one;
         /// Cell in front of the door: paths end here and guests go in here.
@@ -41,11 +43,17 @@ namespace ResortIsland.Resort
             ShowRotation(Rotation);
         }
 
+        public void SetLevel(int level)
+        {
+            Level = Mathf.Max(1, level);
+            ShowRotation(Rotation);
+        }
+
         /// Shows the sprite of a rotation without changing the building (e.g. while dragging).
         public void ShowRotation(int rotation)
         {
             if (spriteRenderer == null) return;
-            Sprite sprite = Config != null ? Config.SpriteFor(rotation) : null;
+            Sprite sprite = Config != null ? Config.SpriteFor(rotation, Level) : null;
             spriteRenderer.sprite = sprite != null ? sprite : prefabSprite;
         }
     }

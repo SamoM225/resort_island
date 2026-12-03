@@ -111,6 +111,8 @@ namespace ResortIsland.Config
         public int Level { get; set; }
         public int Capacity { get; set; }
         public int UpgradeCost { get; set; }
+        /// Resort Value the building adds when it reaches this level (Resort Value only grows).
+        public int ResortValue { get; set; }
     }
 
     public class BuildingDefinition

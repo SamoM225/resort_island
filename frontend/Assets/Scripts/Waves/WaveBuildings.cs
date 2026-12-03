@@ -38,6 +38,36 @@ namespace ResortIsland.Waves
             building.Arrive();
         }
 
+        /// Marks the building of every need in <paramref name="staffedNeeds"/> as staffed (a Worker stands there)
+        /// and every other building as empty. Takes effect at once, also for guests already being served.
+        public void SetStaffed(ICollection<string> staffedNeeds)
+        {
+            if (staffedNeeds == null)
+                throw new ArgumentNullException(nameof(staffedNeeds));
+
+            foreach (BuildingService building in byNeed.Values)
+                building.Staffed = staffedNeeds.Contains(building.NeedId);
+        }
+
+        public bool Serves(string needId) => needId != null && byNeed.ContainsKey(needId);
+
+        public int SeatsOf(string needId)
+        {
+            if (needId == null || !byNeed.TryGetValue(needId, out BuildingService building))
+                throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
+
+            return building.Seats;
+        }
+
+        /// Seats of the building that serves the need, e.g. after an upgrade.
+        public void SetSeats(string needId, int seats)
+        {
+            if (needId == null || !byNeed.TryGetValue(needId, out BuildingService building))
+                throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
+
+            building.SetSeats(seats);
+        }
+
         public void Tick(double seconds)
         {
             foreach (BuildingService building in byNeed.Values)

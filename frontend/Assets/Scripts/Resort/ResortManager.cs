@@ -485,7 +485,8 @@ namespace ResortIsland.Resort
                     buildingId = b.Config.Id,
                     cellX = b.Cell.x,
                     cellY = b.Cell.y,
-                    rotation = b.Rotation
+                    rotation = b.Rotation,
+                    level = b.Level
                 });
             }
             save.buildingVersion = BuildingVersion;
@@ -541,7 +542,8 @@ namespace ResortIsland.Resort
                         buildingId = building.Config.Id,
                         cellX = building.Cell.x,
                         cellY = building.Cell.y,
-                        rotation = building.Rotation
+                        rotation = building.Rotation,
+                        level = building.Level
                     });
                 }
 
@@ -665,7 +667,8 @@ namespace ResortIsland.Resort
                 BuildingConfig config = FindConfig(buildingSave.buildingId);
                 int rotation = BuildingRotation.Normalize(buildingSave.rotation);
                 var origin = new Vector3Int(buildingSave.cellX, buildingSave.cellY, 0);
-                PlaceBuilding(config, origin, rotation, false);
+                PlacedBuilding placed = PlaceBuilding(config, origin, rotation, false);
+                if (placed != null) placed.SetLevel(buildingSave.level);
             }
 
             if (pathsReady)
@@ -731,7 +734,9 @@ namespace ResortIsland.Resort
                 // saves from before rotations: turn the door towards the island centre
                 if (save.buildingVersion < BuildingVersion || !CanPlaceBuilding(config, origin, rotation))
                     rotation = BestRotation(config, origin, Vector3Int.zero, null, rotation);
-                loaded.Add(PlaceBuilding(config, origin, rotation, false));
+                PlacedBuilding placed = PlaceBuilding(config, origin, rotation, false);
+                if (placed != null) placed.SetLevel(b.level);
+                loaded.Add(placed);
             }
 
             LoadPaths(save, loaded);
@@ -889,6 +894,21 @@ namespace ResortIsland.Resort
                     assigned.Add(building);
                     break;
                 }
+            }
+        }
+
+        /// Fills <paramref name="needIds"/> with the needs served by buildings that have a Worker assigned.
+        public void CollectStaffedNeeds(HashSet<string> needIds)
+        {
+            if (needIds == null) return;
+            needIds.Clear();
+            foreach (GameObject workerObject in workers)
+            {
+                if (workerObject == null) continue;
+                WorkerAI worker = workerObject.GetComponent<WorkerAI>();
+                PlacedBuilding building = worker != null ? worker.AssignedBuilding : null;
+                if (building == null || building.Config == null || building.Config.ServedNeed == null) continue;
+                needIds.Add(building.Config.ServedNeed.Id);
             }
         }
 

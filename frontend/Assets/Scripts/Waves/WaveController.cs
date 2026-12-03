@@ -15,8 +15,11 @@ namespace ResortIsland.Waves
         [SerializeField] private WaveForecastPanel waveForecast;
         [SerializeField] private FerryArrival ferryArrival;
         [SerializeField] private GuestSpawner guestSpawner;
+        [Tooltip("Where the Workers stand. Empty = found in the scene.")]
+        [SerializeField] private ResortManager resort;
 
         private readonly GameStateMachine stateMachine = new GameStateMachine();
+        private readonly HashSet<string> staffedNeeds = new HashSet<string>();
         private StartWavePresenter startWavePresenter;
         private WaveForecastPresenter waveForecastPresenter;
         private WaveCompletionTracker waveCompletionTracker;
@@ -41,12 +44,26 @@ namespace ResortIsland.Waves
             BindWaveArrivals();
             BindAnalytics();
             BindArrival();
+            if (resort == null) resort = FindFirstObjectByType<ResortManager>();
         }
 
         private void Update()
         {
+            SyncStaffing();
             waveTicker?.Tick(Time.deltaTime);
             waveDrain?.Check();
+        }
+
+        /// A building with a Worker serves at full speed, without one at utilization_empty (§4.5).
+        /// Synced every frame before the tick, so a Worker move changes the speed at once,
+        /// also for guests already seated (AC2 / AC2b).
+        private void SyncStaffing()
+        {
+            if (Buildings == null || resort == null)
+                return;
+
+            resort.CollectStaffedNeeds(staffedNeeds);
+            Buildings.SetStaffed(staffedNeeds);
         }
 
         private void OnDestroy()

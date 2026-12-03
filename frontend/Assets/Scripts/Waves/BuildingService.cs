@@ -29,11 +29,22 @@ namespace ResortIsland.Waves
         public event Action UnitServed;
 
         public string NeedId { get; }
-        public int Seats { get; }
+        public int Seats { get; private set; }
         public int Seated => progress.Count;
         public int Waiting => arrivals.Count;
         public bool IsClear => progress.Count == 0 && arrivals.Count == 0;
         public bool Staffed { get; set; }
+
+        /// The building was upgraded (only between waves, the queue is empty then). Guests already
+        /// seated keep their seats; more seats seat the waiting ones at once.
+        public void SetSeats(int seats)
+        {
+            if (seats < 1)
+                throw new ArgumentOutOfRangeException(nameof(seats), "A building needs at least one seat.");
+
+            Seats = seats;
+            SeatWaiting();
+        }
 
         public void Arrive()
         {

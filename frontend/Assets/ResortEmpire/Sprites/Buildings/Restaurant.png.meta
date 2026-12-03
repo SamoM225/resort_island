@@ -123,12 +123,12 @@ TextureImporter:
       name: Restaurant_Lv1_R0
       rect:
         serializedVersion: 2
-        x: 5
-        y: 612
-        width: 447
-        height: 294
+        x: 4
+        y: 716
+        width: 380
+        height: 281
       alignment: 9
-      pivot: {x: 0.442953, y: 0.346939}
+      pivot: {x: 0.494740, y: 0.341640}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -145,12 +145,12 @@ TextureImporter:
       name: Restaurant_Lv1_R1
       rect:
         serializedVersion: 2
-        x: 462
-        y: 612
-        width: 447
-        height: 274
+        x: 449
+        y: 716
+        width: 419
+        height: 222
       alignment: 9
-      pivot: {x: 0.442953, y: 0.372263}
+      pivot: {x: 0.448690, y: 0.432430}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -167,12 +167,12 @@ TextureImporter:
       name: Restaurant_Lv1_R2
       rect:
         serializedVersion: 2
-        x: 925
-        y: 612
-        width: 434
-        height: 274
+        x: 926
+        y: 716
+        width: 380
+        height: 205
       alignment: 9
-      pivot: {x: 0.456221, y: 0.372263}
+      pivot: {x: 0.494740, y: 0.502440}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -189,12 +189,12 @@ TextureImporter:
       name: Restaurant_Lv1_R3
       rect:
         serializedVersion: 2
-        x: 1382
-        y: 612
-        width: 434
-        height: 277
+        x: 1355
+        y: 716
+        width: 380
+        height: 236
       alignment: 9
-      pivot: {x: 0.456221, y: 0.368231}
+      pivot: {x: 0.494740, y: 0.406780}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -211,12 +211,12 @@ TextureImporter:
       name: Restaurant_Lv2_R0
       rect:
         serializedVersion: 2
-        x: 5
-        y: 306
-        width: 447
-        height: 294
+        x: 4
+        y: 401
+        width: 380
+        height: 311
       alignment: 9
-      pivot: {x: 0.442953, y: 0.346939}
+      pivot: {x: 0.494740, y: 0.308680}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -233,12 +233,12 @@ TextureImporter:
       name: Restaurant_Lv2_R1
       rect:
         serializedVersion: 2
-        x: 462
-        y: 306
-        width: 447
-        height: 277
+        x: 449
+        y: 401
+        width: 433
+        height: 269
       alignment: 9
-      pivot: {x: 0.442953, y: 0.368231}
+      pivot: {x: 0.434180, y: 0.356880}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -255,12 +255,12 @@ TextureImporter:
       name: Restaurant_Lv2_R2
       rect:
         serializedVersion: 2
-        x: 925
-        y: 306
-        width: 435
-        height: 277
+        x: 926
+        y: 401
+        width: 403
+        height: 280
       alignment: 9
-      pivot: {x: 0.455172, y: 0.368231}
+      pivot: {x: 0.466500, y: 0.382140}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -277,12 +277,12 @@ TextureImporter:
       name: Restaurant_Lv2_R3
       rect:
         serializedVersion: 2
-        x: 1382
-        y: 306
-        width: 435
-        height: 277
+        x: 1355
+        y: 401
+        width: 409
+        height: 279
       alignment: 9
-      pivot: {x: 0.455172, y: 0.368231}
+      pivot: {x: 0.474330, y: 0.344090}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -299,12 +299,12 @@ TextureImporter:
       name: Restaurant_Lv3_R0
       rect:
         serializedVersion: 2
-        x: 2
-        y: 0
-        width: 453
-        height: 302
+        x: 4
+        y: 4
+        width: 441
+        height: 393
       alignment: 9
-      pivot: {x: 0.437086, y: 0.337748}
+      pivot: {x: 0.426300, y: 0.262090}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -321,12 +321,12 @@ TextureImporter:
       name: Restaurant_Lv3_R1
       rect:
         serializedVersion: 2
-        x: 459
-        y: 0
-        width: 453
-        height: 277
+        x: 449
+        y: 4
+        width: 473
+        height: 334
       alignment: 9
-      pivot: {x: 0.437086, y: 0.368231}
+      pivot: {x: 0.397460, y: 0.296410}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -343,12 +343,12 @@ TextureImporter:
       name: Restaurant_Lv3_R2
       rect:
         serializedVersion: 2
-        x: 925
-        y: 0
-        width: 435
-        height: 277
+        x: 926
+        y: 4
+        width: 425
+        height: 330
       alignment: 9
-      pivot: {x: 0.455172, y: 0.368231}
+      pivot: {x: 0.442350, y: 0.348480}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -365,12 +365,12 @@ TextureImporter:
       name: Restaurant_Lv3_R3
       rect:
         serializedVersion: 2
-        x: 1382
-        y: 0
-        width: 435
-        height: 296
+        x: 1355
+        y: 4
+        width: 434
+        height: 373
       alignment: 9
-      pivot: {x: 0.455172, y: 0.344595}
+      pivot: {x: 0.453920, y: 0.276140}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []

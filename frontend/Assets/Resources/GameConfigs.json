@@ -2,23 +2,26 @@
     "data": [
         {
             "key": "buildings",
-            "version": 1,
+            "version": 2,
             "data": {
                 "levels": [
                     {
                         "level": 1,
                         "capacity": 3,
-                        "upgrade_cost": 0
+                        "upgrade_cost": 0,
+                        "resort_value": 0
                     },
                     {
                         "level": 2,
                         "capacity": 5,
-                        "upgrade_cost": 500
+                        "upgrade_cost": 500,
+                        "resort_value": 500
                     },
                     {
                         "level": 3,
                         "capacity": 7,
-                        "upgrade_cost": 1200
+                        "upgrade_cost": 1200,
+                        "resort_value": 1200
                     }
                 ],
                 "buildings": [

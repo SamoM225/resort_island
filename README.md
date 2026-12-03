@@ -99,6 +99,16 @@ Iný štýl nastavíš výmenou 16 spritov v Inspectore.
 
 Sprite sheets (buildings, decor, paths, transport) are in `frontend/Assets/ResortEmpire/`, see its `README.md`.
 
+### Upgrade budov (Lv1–Lv3)
+
+Ťuk na budovu, kým rezort čaká na vlnu (`AWAITING_WAVE`), otvorí sprava panel upgradu (`BuildingUpgradePanel`):
+level, miesta, odhad priepustnosti za vlnu s `Worker`-om aj bez neho a cenu. Počas vlny sa panel neotvorí (WR6).
+Upgrade mení len počet miest (3 → 5 → 7) a sprite (`BuildingConfig.Level Sprites`, riadky Lv1–Lv3 sheetu),
+rýchlosť obsluhy nie. Miesta a ceny sú v backend configu `buildings.levels` (`capacity`, `upgrade_cost`).
+`BuildingUpgradeService` zaplatí `Coins`, zvýši `PlacedBuilding.Level`, dá nové miesta wave simulácii
+(`WaveBuildings.SetSeats`) aj hosťom (`BuildingOccupancy`) a uloží mapu; level je v save ako `BuildingSave.level`
+(staršie savy = Lv1). Oba komponenty sa pridajú do scény samy.
+
 ## Branching (GitFlow)
 
 | Vetva | Účel | Čo spustí CI/CD |
