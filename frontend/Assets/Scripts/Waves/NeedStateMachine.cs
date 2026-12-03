@@ -24,6 +24,8 @@ namespace ResortIsland.Waves
 
         public NeedState State { get; private set; }
 
+        public event Action<NeedState, NeedState> Changed;
+
         public void Unlock()
         {
             if (State == NeedState.Locked)
@@ -94,8 +96,10 @@ namespace ResortIsland.Waves
 
         private void Enter(NeedState state)
         {
+            NeedState previous = State;
             State = state;
             StopGrowth();
+            Changed?.Invoke(previous, state);
         }
     }
 }
