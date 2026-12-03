@@ -21,9 +21,9 @@ namespace ResortIsland.Resort
         Erase
     }
 
-    /// Mouse / touch input on the island: placing, moving, turning and selecting buildings, and the path
-    /// tools. R (or the build menu's Rotate button) turns the building being placed, dragged or selected;
-    /// a right click on a building turns it too.
+    /// Mouse / touch input on the island: tapping buildings (select one, send the selected worker there),
+    /// tapping building sites, and the path tools. Buildings are not placed or moved by hand any more: they
+    /// stand on the building sites of the island layout (ResortManager.TryBuildOnSite).
     public class BuildingPlacer : MonoBehaviour
     {
         private static readonly Color ValidCell = new Color(0.2f, 1f, 0.2f, 0.55f);
@@ -34,39 +34,27 @@ namespace ResortIsland.Resort
         [SerializeField] private Camera cam;
         [SerializeField] private ResortManager resort;
 
-        private BuildingConfig selectedConfig;
-        private int placeRotation;
-        // until the player turns it, a building faces the nearest path by itself
-        private bool placeRotationManual;
-        private Vector3Int lastAutoOrigin = new Vector3Int(int.MinValue, 0, 0);
         private readonly List<SpriteRenderer> previewCells = new List<SpriteRenderer>();
         private SpriteRenderer entranceMarker;
-        private SpriteRenderer ghost;
         private Sprite previewSprite;
         private Texture2D previewTexture;
 
-        // the current left press started on the island (not on the UI / not on a building)
+        // the current left press started on the island (not on the UI / not on a worker)
         private bool pressOnIsland;
-
-        private PlacedBuilding dragged;
-        private int dragRotation;
-        private bool dragMoved;
-        private bool dragRotationManual;
-        private Vector3 dragStartMouse;
 
         private PathTool pathTool;
         private bool painting;
         private bool paintChanged;
         private Vector3Int lastPaintCell;
 
-        /// A building was placed through SelectBuilding (the build menu charges for it).
-        public event Action<BuildingConfig> BuildingPlaced;
+        /// A building on the island was tapped (not picked as a worker's target); opens its upgrade panel.
+        public event Action<PlacedBuilding> BuildingTapped;
+        /// The player tapped the lot of a building site that has no building yet.
+        public event Action<BuildingSite> SiteTapped;
 
         public PathTool ActivePathTool => pathTool;
-        public BuildingConfig SelectedBuilding => selectedConfig;
         /// Building on the island picked with a tap (shown with its footprint and entrance).
         public PlacedBuilding SelectedPlaced { get; private set; }
-        public bool CanRotate => selectedConfig != null || dragged != null || SelectedPlaced != null;
         /// The tapped building shows its footprint and entrance only while this is on (the build menu is open).
         public bool HighlightSelection { get; set; }
         /// Style and level the path tools work with.
@@ -89,13 +77,10 @@ namespace ResortIsland.Resort
                 resort.ClearWorkerSelection();
                 HidePreview();
             }
-            if (Input.GetKeyDown(KeyCode.R) && pathTool == PathTool.None) RotateSelection();
 
             if (!TryGetMouseCell(out var cell))
             {
                 HidePreview();
-                if (dragged != null && !Input.GetMouseButton(0))
-                    EndDrag(false, dragged.Cell);
                 return;
             }
 
@@ -105,31 +90,8 @@ namespace ResortIsland.Resort
                 return;
             }
 
-            if (selectedConfig != null)
-            {
-                UpdatePlacing(cell);
-                return;
-            }
-
-            if (dragged != null)
-            {
-                UpdateDragging(cell);
-                return;
-            }
-
             ShowSelection();
-            TryStartDrag(cell);
-        }
-
-        public bool SelectBuilding(BuildingConfig config)
-        {
-            if (resort == null || !resort.CanBuild(config)) return false;
-            CancelPlacement();
-            selectedConfig = config;
-            pressOnIsland = false;
-            placeRotationManual = false;
-            lastAutoOrigin = new Vector3Int(int.MinValue, 0, 0);
-            return true;
+            UpdateTap(cell);
         }
 
         /// Drag on the map to use the tool on the cells under the cursor.
@@ -141,74 +103,18 @@ namespace ResortIsland.Resort
             return true;
         }
 
+        /// Ends the path tool and clears the selection.
         public void CancelPlacement()
         {
             if (painting) EndPaint();
-            selectedConfig = null;
             pathTool = PathTool.None;
             SelectedPlaced = null;
             HidePreview();
         }
 
-        /// Turns the building that is being placed, dragged or is selected.
-        public bool RotateSelection()
-        {
-            if (selectedConfig != null)
-            {
-                placeRotation = BuildingRotation.Normalize(placeRotation + 1);
-                placeRotationManual = true;
-                return true;
-            }
-            if (dragged != null)
-            {
-                dragRotation = BuildingRotation.Normalize(dragRotation + 1);
-                dragRotationManual = true;
-                dragged.ShowRotation(dragRotation);
-                return true;
-            }
-            return SelectedPlaced != null && resort.TryRotateBuilding(SelectedPlaced);
-        }
+        // ---- tapping buildings and sites ------------------------------------------------------
 
-        // ---- placing a new building -----------------------------------------------------------
-
-        private void UpdatePlacing(Vector3Int cell)
-        {
-            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
-            {
-                CancelPlacement();
-                return;
-            }
-
-            Vector2Int size = BuildingRotation.Size(selectedConfig.Footprint, placeRotation);
-            Vector3Int origin = resort.OriginFor(cell, size);
-            if (!placeRotationManual && origin != lastAutoOrigin)
-            {
-                lastAutoOrigin = origin;
-                placeRotation = resort.AutoRotation(selectedConfig, origin, null, placeRotation);
-                size = BuildingRotation.Size(selectedConfig.Footprint, placeRotation);
-                origin = resort.OriginFor(cell, size);
-            }
-            bool valid = resort.CanPlaceBuilding(selectedConfig, origin, placeRotation);
-            ShowPreview(origin, size, c => resort.CanPlaceBuilding(c, Vector2Int.one));
-            ShowEntrance(BuildingRotation.EntranceCell(origin, selectedConfig.Footprint, selectedConfig.Entrance, placeRotation), valid);
-            ShowGhost(selectedConfig.SpriteFor(placeRotation), resort.FootprintToWorld(origin, size), valid);
-
-            // placed on release, so dragging the view around while placing does not build anything
-            if (Input.GetMouseButtonDown(0)) pressOnIsland = !IsPointerOverUi();
-            if (!Input.GetMouseButtonUp(0) || !pressOnIsland || CameraController.DraggedThisPress) return;
-            pressOnIsland = false;
-
-            BuildingConfig placed = selectedConfig;
-            if (resort.TryPlaceBuilding(placed, origin, placeRotation))
-            {
-                CancelPlacement();
-                BuildingPlaced?.Invoke(placed);
-            }
-        }
-
-        // ---- moving, turning and selecting placed buildings -----------------------------------
-
-        private void TryStartDrag(Vector3Int cell)
+        private void UpdateTap(Vector3Int cell)
         {
             if (IsPointerOverUi())
             {
@@ -220,118 +126,44 @@ namespace ResortIsland.Resort
                 Vector3 world = cam.ScreenToWorldPoint(Input.mousePosition);
                 world.z = 0f;
                 Collider2D hit = Physics2D.OverlapPoint(world);
-                if (hit != null && hit.GetComponentInParent<WorkerAI>() != null)
-                {
-                    pressOnIsland = false;
-                    return;
-                }
+                // a press on a worker belongs to the worker (selecting it)
+                pressOnIsland = hit == null || hit.GetComponentInParent<WorkerAI>() == null;
             }
-            bool onBuilding = resort.TryGetBuilding(cell, out var building);
 
+            bool onBuilding = resort.TryGetBuilding(cell, out var building);
             if (onBuilding && resort.SelectedWorker != null)
             {
                 bool occupied = resort.HasWorkerAtBuilding(building);
-                ShowPreview(building.Cell, building.Footprint,
-                    _ => !occupied, occupied ? InvalidCell : SelectedCell);
+                ShowPreview(building.Cell, building.Footprint, _ => !occupied, occupied ? InvalidCell : SelectedCell);
                 ShowEntrance(building.EntranceCell, !occupied);
             }
 
-            if (Input.GetMouseButtonDown(1) && onBuilding)
+            // a tap (press and release without dragging the view)
+            if (!Input.GetMouseButtonUp(0) || !pressOnIsland || CameraController.DraggedThisPress) return;
+            pressOnIsland = false;
+
+            if (onBuilding)
             {
-                SelectedPlaced = building;
-                resort.TryRotateBuilding(building);
-                return;
-            }
-            // a tap on empty land (not a drag of the view) clears the selection
-            if (Input.GetMouseButtonDown(0)) pressOnIsland = !onBuilding;
-            if (Input.GetMouseButtonUp(0) && pressOnIsland && !CameraController.DraggedThisPress && !onBuilding)
-            {
-                resort.ClearWorkerSelection();
-                SelectedPlaced = null;
-            }
-            if (!Input.GetMouseButtonDown(0) || !onBuilding) return;
-            dragged = building;
-            dragRotation = building.Rotation;
-            dragMoved = false;
-            dragRotationManual = false;
-            lastAutoOrigin = building.Cell;
-            dragStartMouse = Input.mousePosition;
-        }
-
-        private void UpdateDragging(Vector3Int cell)
-        {
-            if (!dragMoved && (Input.mousePosition - dragStartMouse).sqrMagnitude > 64f)
-                dragMoved = true;
-
-            // the cell under the cursor is the middle of the building footprint
-            Vector2Int size = BuildingRotation.Size(dragged.Config.Footprint, dragRotation);
-            Vector3Int origin = resort.OriginFor(cell, size);
-            if (origin != dragged.Cell) dragMoved = true;
-            if (dragMoved && !dragRotationManual && origin != lastAutoOrigin)
-            {
-                // face the nearest path at the new spot
-                lastAutoOrigin = origin;
-                int rotation = resort.AutoRotation(dragged.Config, origin, dragged, dragRotation);
-                if (rotation != dragRotation)
-                {
-                    dragRotation = rotation;
-                    dragged.ShowRotation(dragRotation);
-                    size = BuildingRotation.Size(dragged.Config.Footprint, dragRotation);
-                    origin = resort.OriginFor(cell, size);
-                }
-            }
-            bool changed = dragMoved || dragRotation != dragged.Rotation;
-            bool valid = resort.CanPlaceBuilding(dragged.Config, origin, dragRotation, dragged);
-
-            if (changed)
-            {
-                dragged.transform.position = resort.FootprintToWorld(origin, size);
-                ResortSorting.Apply(dragged.gameObject);
-                SetAlpha(dragged.gameObject, valid ? 0.7f : 0.25f);
-                ShowPreview(origin, size, c => resort.CanPlaceBuilding(c, Vector2Int.one, dragged));
-                ShowEntrance(dragged.EntranceFor(origin, dragRotation), valid);
-            }
-
-            if (Input.GetMouseButtonDown(1))
-                EndDrag(false, origin);
-            else if (!Input.GetMouseButton(0))
-                EndDrag(valid, origin);
-        }
-
-        private void EndDrag(bool commit, Vector3Int origin)
-        {
-            PlacedBuilding building = dragged;
-            dragged = null;
-            SetAlpha(building.gameObject, 1f);
-            HidePreview();
-
-            bool changed = origin != building.Cell || dragRotation != building.Rotation;
-            if (!dragMoved && dragRotation == building.Rotation)
-            {
-                // Assignment starts only after the worker avatar itself was clicked.
-                if (resort.SelectedWorker != null &&
-                    !resort.ReassignSelectedWorker(building))
+                // assignment starts only after the worker avatar itself was clicked
+                bool workerTarget = resort.SelectedWorker != null;
+                if (workerTarget && !resort.ReassignSelectedWorker(building))
                     ShowWorkerError();
                 SelectedPlaced = building;
-                resort.RefreshPosition(building);
+                if (!workerTarget) BuildingTapped?.Invoke(building);
+                return;
             }
-            else if (commit && changed)
-            {
-                resort.MoveBuilding(building, origin, dragRotation);
-                SelectedPlaced = building;
-            }
-            else
-            {
-                building.ShowRotation(building.Rotation);
-                resort.RefreshPosition(building);
-            }
+
+            resort.ClearWorkerSelection();
+            SelectedPlaced = null;
+            BuildingSite site = resort.SiteAt(cell);
+            if (site != null && !resort.IsSiteBuilt(site)) SiteTapped?.Invoke(site);
         }
 
         private void ShowSelection()
         {
             if (SelectedPlaced == null || !HighlightSelection)
             {
-                HidePreview();
+                if (resort.SelectedWorker == null) HidePreview();
                 return;
             }
             ShowPreview(SelectedPlaced.Cell, SelectedPlaced.Footprint, _ => true, SelectedCell);
@@ -433,7 +265,6 @@ namespace ResortIsland.Resort
             for (; index < previewCells.Count; index++)
                 previewCells[index].enabled = false;
             if (entranceMarker != null) entranceMarker.enabled = false;
-            if (ghost != null) ghost.enabled = false;
         }
 
         // the cell in front of the door: yellow when guests can stand there, red when not
@@ -447,29 +278,11 @@ namespace ResortIsland.Resort
             entranceMarker.enabled = true;
         }
 
-        private void ShowGhost(Sprite sprite, Vector3 position, bool valid)
-        {
-            if (sprite == null) return;
-            if (ghost == null)
-            {
-                var go = new GameObject("Building Ghost");
-                go.transform.SetParent(transform, true);
-                ghost = go.AddComponent<SpriteRenderer>();
-                ghost.sortingLayerName = ResortSorting.LayerName;
-            }
-            ghost.sprite = sprite;
-            ghost.transform.position = position;
-            ghost.sortingOrder = -Mathf.RoundToInt(position.y * 100f);
-            ghost.color = valid ? new Color(1f, 1f, 1f, 0.6f) : new Color(1f, 0.5f, 0.5f, 0.45f);
-            ghost.enabled = true;
-        }
-
         private void HidePreview()
         {
             foreach (var renderer in previewCells)
                 renderer.enabled = false;
             if (entranceMarker != null) entranceMarker.enabled = false;
-            if (ghost != null) ghost.enabled = false;
         }
 
         private SpriteRenderer NewMarker(string name, int order)
@@ -539,16 +352,6 @@ namespace ResortIsland.Resort
             world.z = 0f;
             cell = resort.WorldToCell(world);
             return true;
-        }
-
-        private static void SetAlpha(GameObject go, float alpha)
-        {
-            foreach (var r in go.GetComponentsInChildren<SpriteRenderer>())
-            {
-                var c = r.color;
-                c.a = alpha;
-                r.color = c;
-            }
         }
     }
 }

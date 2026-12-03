@@ -13,6 +13,7 @@ namespace ResortIsland.Waves
         [SerializeField] private PlayerEconomy economy;
 
         private WaveCompletePresenter presenter;
+        private WaveEnergyReward energyReward;
 
         private void Start()
         {
@@ -22,6 +23,9 @@ namespace ResortIsland.Waves
                 return;
             }
 
+            // energy of the wave on Claim (energy.drop_by_rating), capped at max_energy by the economy
+            energyReward = new WaveEnergyReward(waveController.State, () => waveController.Score, economy.RestoreEnergy);
+
             IGameState state = waveController.State;
             IGameStateTransitions transitions = state as IGameStateTransitions;
             if (transitions == null)
@@ -30,12 +34,14 @@ namespace ResortIsland.Waves
                 return;
             }
 
-            presenter = new WaveCompletePresenter(state, transitions, FindResult, CalculateCoins, ClaimRewards, view);
+            presenter = new WaveCompletePresenter(state, transitions, FindResult, CalculateCoins, ClaimRewards, view,
+                waveController.UpgradeStep);
         }
 
         private void OnDestroy()
         {
             presenter?.Dispose();
+            energyReward?.Dispose();
         }
 
         private IWaveResult FindResult() => waveController.Result;

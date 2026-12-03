@@ -123,12 +123,12 @@ TextureImporter:
       name: Reception_Lv1_R0
       rect:
         serializedVersion: 2
-        x: 39
-        y: 736
-        width: 418
-        height: 252
+        x: 4
+        y: 716
+        width: 380
+        height: 256
       alignment: 9
-      pivot: {x: 0.473684, y: 0.404762}
+      pivot: {x: 0.494740, y: 0.375000}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -145,12 +145,12 @@ TextureImporter:
       name: Reception_Lv1_R1
       rect:
         serializedVersion: 2
-        x: 536
-        y: 736
-        width: 418
-        height: 235
+        x: 462
+        y: 716
+        width: 408
+        height: 234
       alignment: 9
-      pivot: {x: 0.473684, y: 0.434043}
+      pivot: {x: 0.460780, y: 0.410260}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -167,12 +167,12 @@ TextureImporter:
       name: Reception_Lv1_R2
       rect:
         serializedVersion: 2
-        x: 1044
-        y: 736
-        width: 396
-        height: 235
+        x: 950
+        y: 716
+        width: 380
+        height: 220
       alignment: 9
-      pivot: {x: 0.500000, y: 0.434043}
+      pivot: {x: 0.494740, y: 0.445450}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -189,12 +189,12 @@ TextureImporter:
       name: Reception_Lv1_R3
       rect:
         serializedVersion: 2
-        x: 1541
-        y: 736
-        width: 396
-        height: 252
+        x: 1394
+        y: 716
+        width: 380
+        height: 240
       alignment: 9
-      pivot: {x: 0.500000, y: 0.404762}
+      pivot: {x: 0.494740, y: 0.400000}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -211,12 +211,12 @@ TextureImporter:
       name: Reception_Lv2_R0
       rect:
         serializedVersion: 2
-        x: 21
-        y: 368
-        width: 455
-        height: 301
+        x: 4
+        y: 391
+        width: 416
+        height: 321
       alignment: 9
-      pivot: {x: 0.435165, y: 0.338870}
+      pivot: {x: 0.456730, y: 0.305300}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -233,12 +233,12 @@ TextureImporter:
       name: Reception_Lv2_R1
       rect:
         serializedVersion: 2
-        x: 518
-        y: 368
-        width: 455
-        height: 283
+        x: 462
+        y: 391
+        width: 446
+        height: 296
       alignment: 9
-      pivot: {x: 0.435165, y: 0.360424}
+      pivot: {x: 0.421520, y: 0.324320}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -255,12 +255,12 @@ TextureImporter:
       name: Reception_Lv2_R2
       rect:
         serializedVersion: 2
-        x: 1032
-        y: 368
-        width: 420
-        height: 283
+        x: 950
+        y: 391
+        width: 440
+        height: 298
       alignment: 9
-      pivot: {x: 0.471429, y: 0.360424}
+      pivot: {x: 0.427270, y: 0.348990}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -277,12 +277,12 @@ TextureImporter:
       name: Reception_Lv2_R3
       rect:
         serializedVersion: 2
-        x: 1529
-        y: 368
-        width: 420
-        height: 316
+        x: 1394
+        y: 391
+        width: 424
+        height: 314
       alignment: 9
-      pivot: {x: 0.471429, y: 0.322785}
+      pivot: {x: 0.443400, y: 0.340760}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -299,12 +299,12 @@ TextureImporter:
       name: Reception_Lv3_R0
       rect:
         serializedVersion: 2
-        x: 2
-        y: 0
-        width: 493
-        height: 350
+        x: 4
+        y: 4
+        width: 454
+        height: 383
       alignment: 9
-      pivot: {x: 0.401623, y: 0.291429}
+      pivot: {x: 0.418500, y: 0.255870}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -321,12 +321,12 @@ TextureImporter:
       name: Reception_Lv3_R1
       rect:
         serializedVersion: 2
-        x: 499
-        y: 0
-        width: 493
-        height: 332
+        x: 462
+        y: 4
+        width: 484
+        height: 361
       alignment: 9
-      pivot: {x: 0.401623, y: 0.307229}
+      pivot: {x: 0.388430, y: 0.271470}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -343,12 +343,12 @@ TextureImporter:
       name: Reception_Lv3_R2
       rect:
         serializedVersion: 2
-        x: 1014
-        y: 0
-        width: 457
-        height: 332
+        x: 950
+        y: 4
+        width: 440
+        height: 358
       alignment: 9
-      pivot: {x: 0.433260, y: 0.307229}
+      pivot: {x: 0.427270, y: 0.310060}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []
@@ -365,12 +365,12 @@ TextureImporter:
       name: Reception_Lv3_R3
       rect:
         serializedVersion: 2
-        x: 1511
-        y: 0
-        width: 457
-        height: 364
+        x: 1394
+        y: 4
+        width: 424
+        height: 376
       alignment: 9
-      pivot: {x: 0.433260, y: 0.280220}
+      pivot: {x: 0.443400, y: 0.284570}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData:
       outline: []

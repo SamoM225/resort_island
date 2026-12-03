@@ -30,6 +30,9 @@ namespace ResortIsland.Config
         [SerializeField] private GameObject prefab;
         [Tooltip("Sprite for each rotation R0…R3 (the ResortEmpire sheet columns). Empty = the prefab sprite.")]
         [SerializeField] private Sprite[] rotationSprites = new Sprite[4];
+        [Tooltip("Upgrade level sprites: Lv1 R0…R3, then Lv2 R0…R3, then Lv3 R0…R3 (the rows of the ResortEmpire " +
+                 "sheet). A level that has none shows the Rotation Sprites above.")]
+        [SerializeField] private Sprite[] levelSprites = new Sprite[0];
 
         public string Id => id;
         public string DisplayName => displayName;
@@ -39,6 +42,15 @@ namespace ResortIsland.Config
         public bool PreferShore => preferShore;
         public GameObject Prefab => prefab;
         public Vector2Int Entrance => entrance;
+
+        /// Sprite of the building at upgrade level 1… turned to rotation 0…3; the level 1 sprite when the level has none.
+        public Sprite SpriteFor(int rotation, int level)
+        {
+            int index = (Mathf.Max(1, level) - 1) * 4 + ((rotation % 4) + 4) % 4;
+            if (levelSprites != null && index < levelSprites.Length && levelSprites[index] != null)
+                return levelSprites[index];
+            return SpriteFor(rotation);
+        }
 
         /// Sprite of the building turned to rotation 0…3; null when the config has none for it.
         public Sprite SpriteFor(int rotation)

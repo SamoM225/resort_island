@@ -25,7 +25,8 @@ namespace ResortIsland.Waves
 
         private void OnStateChanged(GameState _) => Refresh();
 
-        private void Refresh()
+        /// Shows the forecast again (the plan changed, e.g. a zone was bought between waves).
+        public void Refresh()
         {
             WavePlan plan = state.Current == GameState.AwaitingWave ? planner.Plan(state.NextWave) : null;
             if (plan == null)

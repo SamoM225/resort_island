@@ -7,18 +7,24 @@ namespace ResortIsland.Resort
     public class BuildingDebug : MonoBehaviour
     {
         [SerializeField] private ResortManager resort;
-        [SerializeField] private BuildingConfig building;
-        [SerializeField] private Vector3Int cell = new Vector3Int(4, -4, 0);
+        [Tooltip("Id of a building site in the island layout (Resources/IslandLayout).")]
+        [SerializeField] private string siteId = "pool_terrace";
 
-        [ContextMenu("Place building")]
-        private void PlaceBuilding()
+        [ContextMenu("Build on site")]
+        private void BuildOnSite()
         {
             if (resort == null || !resort.IsReady)
             {
                 Debug.LogWarning("Najprv spusti Play a vyplň pole Resort.");
                 return;
             }
-            resort.TryPlaceBuilding(building, cell);
+            BuildingSite site = resort.Layout != null ? resort.Layout.FindSite(siteId) : null;
+            if (site == null)
+            {
+                Debug.LogWarning("Stavenisko " + siteId + " v layoute ostrova nie je.");
+                return;
+            }
+            resort.TryBuildOnSite(site);
         }
     }
 }
