@@ -35,6 +35,7 @@ namespace ResortIsland.Waves
         public WaveArrivalsPresenter Arrivals { get; private set; }
         public List<IBuildingQueue> BuildingQueues { get; } = new List<IBuildingQueue>();
         public WaveBuildings Buildings { get; private set; }
+        public NeedStates NeedStates { get; private set; }
         /// The UPGRADE step after Wave Complete. Screens hook in with UpgradeStep.Add: S5 (suggested
         /// upgrade, Order 100); an area unlock (S9) should add itself after it.
         public UpgradeStep UpgradeStep { get; } = new UpgradeStep();
@@ -57,6 +58,7 @@ namespace ResortIsland.Waves
         {
             SyncBuildingStates();
             waveTicker?.Tick(Time.deltaTime);
+            NeedStates?.Tick(Time.deltaTime);
             waveDrain?.Check();
         }
 
@@ -96,8 +98,13 @@ namespace ResortIsland.Waves
             Arrivals?.Dispose();
             waveWaits?.Dispose();
             waveScoreReport?.Dispose();
+            NeedStates?.Dispose();
             stateMachine.Changed -= OnStateChanged;
-            if (resort != null) resort.SitesChanged -= RefreshPlan;
+            if (resort != null)
+            {
+                resort.SitesChanged -= RefreshPlan;
+                resort.SitesChanged -= UnlockNeeds;
+            }
         }
 
         /// The next wave's forecast again: a zone was bought, so a need or a building was added.
@@ -108,8 +115,22 @@ namespace ResortIsland.Waves
         private void BindResort()
         {
             stateMachine.Changed += OnStateChanged;
-            if (resort != null) resort.SitesChanged += RefreshPlan;
+            if (resort != null)
+            {
+                resort.SitesChanged += RefreshPlan;
+                resort.SitesChanged += UnlockNeeds;
+            }
         }
+
+        private void UnlockNeeds()
+        {
+            if (NeedStates == null) return;
+            foreach (string needId in ActiveNeeds())
+                NeedStates.Unlock(needId);
+        }
+
+        private static void LogNeedState(string needId, NeedState from, NeedState to)
+            => Debug.Log($"[NeedStates] {needId}: {from} -> {to}");
 
         private void OnStateChanged(GameState current)
         {
@@ -234,6 +255,12 @@ namespace ResortIsland.Waves
             BuildingQueues.AddRange(Buildings.Queues);
             Arrivals.UnitArrived += Buildings.Arrive;
             waveTicker = new WaveTicker(Arrivals, Buildings);
+            NeedStates = new NeedStates(stateMachine, Buildings,
+                () => Arrivals.Current != null && Arrivals.Current.AllArrived,
+                () => configs.Buildings.Buildings.Select(building => building.Need),
+                needId => ActiveNeeds().Contains(needId),
+                configs.WaveSystem.BottleneckThreshold, configs.WaveSystem.BottleneckHysteresisS);
+            NeedStates.Changed += LogNeedState;
             waveWaits = new WaveWaits(stateMachine, WaveRating.From(configs), Buildings);
             IBackendClient client = new UnityBackendClient();
             waveScoreReport = new WaveScoreReport(stateMachine, waveWaits, new WaveResultReporter(client, new AnonymousPlayerAuth(client, new PlayerPrefsTokenStore())));

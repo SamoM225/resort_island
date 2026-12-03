@@ -16,7 +16,7 @@ namespace ResortIsland.UI
     /// S5 Suggested upgrade: after Claim on Wave Complete it suggests upgrading the building whose need was
     /// in BOTTLENECK the longest this wave (AC6) and says why. Upgrade or Skip; either way the UPGRADE step
     /// goes on (to S9 when an area unlocks, then AWAITING_WAVE). A wave without a bottleneck shows nothing.
-    /// It also records the bottlenecks during the wave. Built in code; added at runtime.
+    /// Built in code; added at runtime.
     public class SuggestedUpgradeScreen : MonoBehaviour, IUpgradeStepScreen
     {
         public const int StepOrder = 100;
@@ -28,7 +28,6 @@ namespace ResortIsland.UI
         private WaveController waves;
         private BuildingUpgradeService upgrades;
         private PlayerEconomy economy;
-        private BottleneckTracker bottlenecks;
 
         private GameObject root;
         private Image buildingIcon;
@@ -46,7 +45,6 @@ namespace ResortIsland.UI
 
         public int Order => StepOrder;
         public bool IsOpen => closed != null;
-        public BottleneckTracker Bottlenecks => bottlenecks;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureInScene()
@@ -63,67 +61,27 @@ namespace ResortIsland.UI
             upgrades = FindFirstObjectByType<BuildingUpgradeService>();
             economy = FindFirstObjectByType<PlayerEconomy>();
 
-            WaveSystemConfig wave = GameConfigService.Current?.WaveSystem;
-            if (waves == null || wave == null)
+            if (waves == null)
             {
-                Debug.LogError("[SuggestedUpgradeScreen] Wave controller or wave configs are missing, S5 will not show.");
+                Debug.LogError("[SuggestedUpgradeScreen] Wave controller is missing, S5 will not show.");
                 return;
             }
 
-            bottlenecks = new BottleneckTracker(wave.BottleneckThreshold, wave.BottleneckHysteresisS);
             waves.UpgradeStep.Add(this);
-            if (waves.State != null) waves.State.Changed += OnStateChanged;
             if (economy != null) economy.OnCoinsChanged += OnCoinsChanged;
         }
 
         private void OnDestroy()
         {
-            if (waves != null)
-            {
-                waves.UpgradeStep.Remove(this);
-                if (waves.State != null) waves.State.Changed -= OnStateChanged;
-            }
+            if (waves != null) waves.UpgradeStep.Remove(this);
             if (economy != null) economy.OnCoinsChanged -= OnCoinsChanged;
-        }
-
-        private void OnStateChanged(GameState state)
-        {
-            if (state == GameState.WaveIncoming) bottlenecks.Reset();
-        }
-
-        // ---- recording the bottlenecks during the wave ---------------------------------------------
-
-        private void Update()
-        {
-            if (bottlenecks == null || waves == null || waves.State == null) return;
-            // arrival and drain both run in WAVE_ACTIVE; a paused game has deltaTime 0
-            if (waves.State.Current != GameState.WaveActive) return;
-
-            Dictionary<string, PlacedBuilding> byNeed = BuildingsByNeed();
-            foreach (IBuildingQueue queue in waves.BuildingQueues)
-            {
-                byNeed.TryGetValue(queue.NeedId, out PlacedBuilding building);
-                bool staffed = building != null && upgrades != null && upgrades.HasWorker(building);
-                bottlenecks.Tick(queue.NeedId, queue.Waiting, staffed, Time.deltaTime);
-            }
-        }
-
-        private Dictionary<string, PlacedBuilding> BuildingsByNeed()
-        {
-            var byNeed = new Dictionary<string, PlacedBuilding>();
-            if (upgrades == null) return byNeed;
-            foreach (PlacedBuilding building in upgrades.BuildingsInConfigOrder())
-            {
-                string need = upgrades.NeedOf(building);
-                if (need != null && !byNeed.ContainsKey(need)) byNeed.Add(need, building);
-            }
-            return byNeed;
         }
 
         // ---- the UPGRADE step ----------------------------------------------------------------------
 
         public bool TryOpen(Action onClosed)
         {
+            NeedStates bottlenecks = waves != null ? waves.NeedStates : null;
             if (bottlenecks == null || upgrades == null || !upgrades.IsReady) return false;
 
             var candidates = new List<UpgradeCandidate>();
