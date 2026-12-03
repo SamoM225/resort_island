@@ -27,6 +27,8 @@ namespace ResortIsland.Waves
         }
 
         public event Action<string, double> UnitSeated;
+        public event Action<string> UnitArrived;
+        public event Action<string> UnitServed;
 
         public IEnumerable<IBuildingQueue> Queues => byNeed.Values.SelectMany(list => list);
 
@@ -44,7 +46,11 @@ namespace ResortIsland.Waves
                     (building.Waiting == best.Waiting && building.Seats - building.Seated > best.Seats - best.Seated))
                     best = building;
             best.Arrive();
+            UnitArrived?.Invoke(needId);
         }
+
+        public int WaitingFor(string needId)
+            => needId != null && byNeed.TryGetValue(needId, out List<BuildingService> list) ? list.Sum(building => building.Waiting) : 0;
 
         public bool Serves(string needId) => CountFor(needId) > 0;
 
@@ -110,6 +116,7 @@ namespace ResortIsland.Waves
                 byNeed[building.NeedId] = list = new List<BuildingService>();
             list.Add(building);
             building.UnitSeated += wait => UnitSeated?.Invoke(building.NeedId, wait);
+            building.UnitServed += () => UnitServed?.Invoke(building.NeedId);
         }
 
         public static WaveBuildings From(GameConfigs configs)

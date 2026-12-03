@@ -27,6 +27,7 @@ namespace ResortIsland.Waves
         private WaveTicker waveTicker;
         private WaveWaits waveWaits;
         private WaveScoreReport waveScoreReport;
+        private WaveNeedsProgress needsProgress;
         private ResortManager resort;
         private GameConfigs configs;
 
@@ -36,6 +37,7 @@ namespace ResortIsland.Waves
         public List<IBuildingQueue> BuildingQueues { get; } = new List<IBuildingQueue>();
         public WaveBuildings Buildings { get; private set; }
         public NeedStates NeedStates { get; private set; }
+        public INeedsProgress NeedsProgress => needsProgress;
         /// The UPGRADE step after Wave Complete. Screens hook in with UpgradeStep.Add: S5 (suggested
         /// upgrade, Order 100); an area unlock (S9) should add itself after it.
         public UpgradeStep UpgradeStep { get; } = new UpgradeStep();
@@ -99,6 +101,7 @@ namespace ResortIsland.Waves
             waveWaits?.Dispose();
             waveScoreReport?.Dispose();
             NeedStates?.Dispose();
+            needsProgress?.Dispose();
             stateMachine.Changed -= OnStateChanged;
             if (resort != null)
             {
@@ -261,6 +264,7 @@ namespace ResortIsland.Waves
                 needId => ActiveNeeds().Contains(needId),
                 configs.WaveSystem.BottleneckThreshold, configs.WaveSystem.BottleneckHysteresisS);
             NeedStates.Changed += LogNeedState;
+            needsProgress = new WaveNeedsProgress(stateMachine, Buildings);
             waveWaits = new WaveWaits(stateMachine, WaveRating.From(configs), Buildings);
             IBackendClient client = new UnityBackendClient();
             waveScoreReport = new WaveScoreReport(stateMachine, waveWaits, new WaveResultReporter(client, new AnonymousPlayerAuth(client, new PlayerPrefsTokenStore())));
