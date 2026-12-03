@@ -1,4 +1,6 @@
 using UnityEngine;
+using ResortIsland.Backend;
+using ResortIsland.Config;
 using ResortIsland.Economy;
 using ResortIsland.UI;
 
@@ -11,6 +13,7 @@ namespace ResortIsland.Waves
         [SerializeField] private PlayerEconomy economy;
 
         private WaveCompletePresenter presenter;
+        private WaveSummaryPresenter summaryPresenter;
 
         private void Start()
         {
@@ -29,11 +32,19 @@ namespace ResortIsland.Waves
             }
 
             presenter = new WaveCompletePresenter(state, transitions, FindResult, CalculateCoins, economy.AddCoins, view);
+
+            GameConfigs configs = GameConfigService.Current;
+            if (configs != null)
+            {
+                WaveRating rating = WaveRating.From(configs);
+                summaryPresenter = new WaveSummaryPresenter(state, () => waveController.Score, wave => waveController.Planner?.Plan(wave), rating.Contribution, view);
+            }
         }
 
         private void OnDestroy()
         {
             presenter?.Dispose();
+            summaryPresenter?.Dispose();
         }
 
         private IWaveResult FindResult() => waveController.Result;
