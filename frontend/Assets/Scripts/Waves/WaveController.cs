@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using ResortIsland.Analytics;
 using ResortIsland.Backend;
@@ -15,11 +16,9 @@ namespace ResortIsland.Waves
         [SerializeField] private WaveForecastPanel waveForecast;
         [SerializeField] private FerryArrival ferryArrival;
         [SerializeField] private GuestSpawner guestSpawner;
-        [Tooltip("Where the Workers stand. Empty = found in the scene.")]
-        [SerializeField] private ResortManager resort;
 
         private readonly GameStateMachine stateMachine = new GameStateMachine();
-        private readonly HashSet<string> staffedNeeds = new HashSet<string>();
+        private readonly Dictionary<string, int> buildingIndexByNeed = new Dictionary<string, int>();
         private StartWavePresenter startWavePresenter;
         private WaveForecastPresenter waveForecastPresenter;
         private WaveCompletionTracker waveCompletionTracker;
@@ -28,6 +27,8 @@ namespace ResortIsland.Waves
         private WaveTicker waveTicker;
         private WaveWaits waveWaits;
         private WaveScoreReport waveScoreReport;
+        private ResortManager resort;
+        private GameConfigs configs;
 
         public IGameState State => stateMachine;
         public IWavePlanner Planner { get; private set; }
@@ -42,31 +43,48 @@ namespace ResortIsland.Waves
 
         private void Start()
         {
+            resort = FindFirstObjectByType<ResortManager>();
+            configs = GameConfigService.Current;
             BindStartWave();
             BindForecast();
             BindWaveArrivals();
             BindAnalytics();
             BindArrival();
-            if (resort == null) resort = FindFirstObjectByType<ResortManager>();
+            BindResort();
         }
 
         private void Update()
         {
-            SyncStaffing();
+            SyncBuildingStates();
             waveTicker?.Tick(Time.deltaTime);
             waveDrain?.Check();
         }
 
-        /// A building with a Worker serves at full speed, without one at utilization_empty (§4.5).
-        /// Synced every frame before the tick, so a Worker move changes the speed at once,
-        /// also for guests already seated (AC2 / AC2b).
-        private void SyncStaffing()
+        /// Copies every placed building into the wave model, building by building: its seats (level, §4.8)
+        /// and whether a Worker stands there (full speed, otherwise utilization_empty, §4.5). The n-th
+        /// building of a need in the resort is the n-th wave building of that need (SetCount keeps the count).
+        /// Synced every frame before the tick, so a Worker move changes the speed at once, also for guests
+        /// already seated (AC2 / AC2b), and a second bar is staffed on its own, not through the first one.
+        private void SyncBuildingStates()
         {
-            if (Buildings == null || resort == null)
+            if (Buildings == null || resort == null || !resort.IsReady || configs?.Buildings == null)
                 return;
 
-            resort.CollectStaffedNeeds(staffedNeeds);
-            Buildings.SetStaffed(staffedNeeds);
+            buildingIndexByNeed.Clear();
+            foreach (PlacedBuilding building in resort.Buildings)
+            {
+                string needId = building != null && building.Config != null && building.Config.ServedNeed != null
+                    ? building.Config.ServedNeed.Id
+                    : null;
+                if (string.IsNullOrEmpty(needId)) continue;
+
+                buildingIndexByNeed.TryGetValue(needId, out int index);
+                buildingIndexByNeed[needId] = index + 1;
+                int seats = configs.Buildings.Levels.Any(level => level.Level == building.Level)
+                    ? BuildingSeats.For(configs.Buildings, building.Level)
+                    : 0;
+                Buildings.SetBuildingState(needId, index, seats, resort.HasWorkerAtBuilding(building));
+            }
         }
 
         private void OnDestroy()
@@ -78,7 +96,52 @@ namespace ResortIsland.Waves
             Arrivals?.Dispose();
             waveWaits?.Dispose();
             waveScoreReport?.Dispose();
+            stateMachine.Changed -= OnStateChanged;
+            if (resort != null) resort.SitesChanged -= RefreshPlan;
         }
+
+        /// The next wave's forecast again: a zone was bought, so a need or a building was added.
+        public void RefreshPlan() => waveForecastPresenter?.Refresh();
+
+        // The wave model follows the resort: its buildings serve the needs, the zones the player bought add
+        // needs (WR9: no building, no demand) and second buildings of a need add seats.
+        private void BindResort()
+        {
+            stateMachine.Changed += OnStateChanged;
+            if (resort != null) resort.SitesChanged += RefreshPlan;
+        }
+
+        private void OnStateChanged(GameState current)
+        {
+            if (resort == null) return;
+            switch (current)
+            {
+                case GameState.WaveIncoming:
+                    SyncBuildings();
+                    break;
+                case GameState.WaveActive:
+                    WavePlan plan = Planner?.Plan(stateMachine.NextWave);
+                    if (plan != null) resort.RecordPlayedNeeds(plan.Needs.Select(need => need.NeedId));
+                    break;
+                case GameState.WaveComplete:
+                    resort.RecordWaveCompleted(stateMachine.NextWave);
+                    break;
+            }
+        }
+
+        private void SyncBuildings()
+        {
+            if (Buildings == null || !resort.IsReady) return;
+            foreach (string needId in resort.ActiveNeedIds())
+                Buildings.SetCount(needId, resort.CountServing(needId));
+            BuildingQueues.Clear();
+            BuildingQueues.AddRange(Buildings.Queues);
+        }
+
+        private IEnumerable<string> ActiveNeeds()
+            => resort != null && resort.IsReady ? resort.ActiveNeedIds() : StartingNeeds.From(configs.Buildings);
+
+        private bool IsNewNeed(string needId) => resort != null && resort.IsReady && !resort.WasNeedPlayed(needId);
 
         /// Moves the Start Wave button and the forecast to other views (the bottom bar of the HUD).
         /// The game rules stay in the presenters; the views assigned in the scene are hidden.
@@ -115,14 +178,14 @@ namespace ResortIsland.Waves
 
         private void BindForecast()
         {
-            GameConfigs configs = GameConfigService.Current;
             if (configs == null)
             {
                 Debug.LogError("[WaveController] Game configs are not loaded, the next wave cannot be planned.");
                 return;
             }
 
-            Planner = new ScriptedWavePlanner(configs.Waves, StartingNeeds.From(configs.Buildings));
+            Planner = new ScriptedWavePlanner(configs.Waves, ActiveNeeds, IsNewNeed,
+                configs.WaveSystem != null ? configs.WaveSystem.NewNeedDebutRatio : 1f);
 
             if (waveForecast == null)
             {
@@ -163,7 +226,6 @@ namespace ResortIsland.Waves
 
         private void BindWaveArrivals()
         {
-            GameConfigs configs = GameConfigService.Current;
             if (Planner == null || configs?.WaveSystem == null)
                 return;
 

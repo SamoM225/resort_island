@@ -132,6 +132,8 @@ namespace ResortIsland.Config
         public string Id { get; set; }
         public int AfterWave { get; set; }
         public int Cost { get; set; }
+        /// Resort Value the unlock adds once it is bought.
+        public int ResortValue { get; set; }
         public string Building { get; set; }
         public int WorkersAdded { get; set; }
     }

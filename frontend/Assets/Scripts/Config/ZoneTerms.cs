@@ -20,6 +20,14 @@ namespace ResortIsland.Config
             return unlock != null ? unlock.Cost : zone.Cost;
         }
 
+        /// Resort Value the zone adds once it is bought (its price when the config does not know the zone).
+        public static int ResortValue(IslandZone zone, GameConfigs configs)
+        {
+            if (zone == null || zone.IsStarting) return 0;
+            UnlockConfig unlock = Find(zone.UnlockId, configs);
+            return unlock != null ? unlock.ResortValue : zone.Cost;
+        }
+
         private static UnlockConfig Find(string unlockId, GameConfigs configs)
         {
             if (configs?.Unlocks?.Unlocks == null || string.IsNullOrEmpty(unlockId)) return null;

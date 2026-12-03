@@ -337,24 +337,37 @@ namespace ResortIsland.UI
             Refresh();
         }
 
-        /// A zone card: an open zone with empty sites is bought and built right away.
+        /// A zone card: S9 (New Area Available) for a zone the player can buy, a note otherwise.
         private void SelectZone(IslandZone zone)
         {
             if (zone == null) return;
+            AreaUnlockController unlock = AreaUnlock;
             if (EmptySites(zone) == 0)
                 ShowMessage(zone.DisplayName + " is already built");
-            else if (!resort.IsZoneUnlocked(zone))
-                ShowMessage(zone.DisplayName + " opens after wave " + ZoneTerms.AfterWave(zone, GameConfigService.Current));
-            else
+            else if (unlock != null)
             {
-                int cost = ZoneTerms.Cost(zone, GameConfigService.Current);
-                if (cost > 0 && economy != null && !economy.TrySpendCoins(cost))
-                    ShowMessage("Not enough coins for " + zone.DisplayName);
-                else
-                    foreach (BuildingSite site in resort.Layout.SitesIn(zone.Id))
-                        resort.TryBuildOnSite(site);
+                if (unlock.Open(zone)) CloseMenu();
             }
+            else
+                ShowMessage(zone.DisplayName + " opens after wave " + ZoneTerms.AfterWave(zone, GameConfigService.Current));
             Refresh();
+        }
+
+        private AreaUnlockController areaUnlock;
+        private AreaUnlockController AreaUnlock
+        {
+            get
+            {
+                if (areaUnlock == null) areaUnlock = FindFirstObjectByType<AreaUnlockController>();
+                return areaUnlock;
+            }
+        }
+
+        /// The zone can be bought now (its gate is passed, it is not bought yet).
+        private bool IsZoneAvailable(IslandZone zone)
+        {
+            AreaUnlockController unlock = AreaUnlock;
+            return unlock != null && unlock.StateOf(zone) == ZoneState.Available;
         }
 
         private int EmptySites(IslandZone zone)
@@ -400,7 +413,7 @@ namespace ResortIsland.UI
         private string HintText()
         {
             if (tab == Tab.Buildings)
-                return "Buildings stand on prepared sites · pick an open zone to build it · its path from the plaza comes with it";
+                return "Buildings stand on prepared sites · a zone opens after its wave · tap it to see what it brings";
 
             PathStyle style = Styles?.Find(selectedStyle);
             string name = style != null ? style.DisplayName : "path";
@@ -463,7 +476,7 @@ namespace ResortIsland.UI
             {
                 IslandZone zone = pair.Key;
                 int empty = EmptySites(zone);
-                bool locked = !resort.IsZoneUnlocked(zone);
+                bool locked = empty > 0 && !IsZoneAvailable(zone);
                 int cost = ZoneTerms.Cost(zone, configs);
                 SetCardState(pair.Value, locked || empty == 0 ? 2 : 0);
 
@@ -532,6 +545,7 @@ namespace ResortIsland.UI
             var scaler = canvasObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = ReferenceResolution;
+            UiScale.Apply(scaler);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             canvasObject.AddComponent<GraphicRaycaster>();

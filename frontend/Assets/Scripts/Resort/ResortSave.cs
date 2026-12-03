@@ -51,6 +51,12 @@ namespace ResortIsland.Resort
         /// 0 = buildings were placed freely (any cell); 1 = buildings stand on IslandLayout sites (siteId).
         /// An older save is moved onto the sites when it is loaded.
         public int siteLayoutVersion;
+        /// The highest wave the player has completed: zone gates (after_wave) are checked against it.
+        public int wavesCompleted;
+        /// Zones whose S9 (New Area Available) already opened by itself; Later keeps them available on the map.
+        public List<string> offeredZones = new List<string>();
+        /// Needs that have been in a played wave; a need bought later debuts softly (ScriptedWavePlanner).
+        public List<string> playedNeeds = new List<string>();
     }
 
     [Serializable]
