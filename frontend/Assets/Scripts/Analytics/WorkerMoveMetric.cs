@@ -46,7 +46,7 @@ namespace ResortIsland.Analytics
             movesInWave = 0;
         }
 
-        private void OnMoved()
+        private void OnMoved(string needId)
         {
             if (IsWaveRunning(state.Current))
                 movesInWave++;

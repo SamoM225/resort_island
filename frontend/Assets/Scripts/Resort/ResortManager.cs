@@ -60,7 +60,7 @@ namespace ResortIsland.Resort
         public PathStyleCatalog PathStyles => pathStyles;
         public IReadOnlyList<GameObject> Workers => workers;
         public IslandLayout Layout => layout;
-        public event Action Moved;
+        public event Action<string> Moved;
         /// A building was built on a site, or a zone was unlocked: site markers and menus refresh.
         public event Action SitesChanged;
 
@@ -1062,7 +1062,7 @@ namespace ResortIsland.Resort
             selectedWorker.Assign(target, FindWorkerSlot(target, selectedWorker));
             selectedWorker.SetSelected(false);
             SelectedWorker = null;
-            Moved?.Invoke();
+            Moved?.Invoke(target.Config != null && target.Config.ServedNeed != null ? target.Config.ServedNeed.Id : null);
             return true;
         }
 

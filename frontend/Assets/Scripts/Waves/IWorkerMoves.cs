@@ -4,6 +4,6 @@ namespace ResortIsland.Waves
 {
     public interface IWorkerMoves
     {
-        event Action Moved;
+        event Action<string> Moved;
     }
 }

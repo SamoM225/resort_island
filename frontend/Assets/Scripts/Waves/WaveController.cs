@@ -33,6 +33,8 @@ namespace ResortIsland.Waves
         private WaveProgress waveProgress;
         private WaveNeedsProgress needsProgress;
         private WorkerMoveMetric workerMoveMetric;
+        private WorkerMovePromptMetric workerMovePromptMetric;
+        private DrainDurationMetric drainDurationMetric;
         private ResortManager resort;
         private GameConfigs configs;
 
@@ -111,6 +113,8 @@ namespace ResortIsland.Waves
               NeedStates?.Dispose();
             needsProgress?.Dispose();
             workerMoveMetric?.Dispose();
+            workerMovePromptMetric?.Dispose();
+            drainDurationMetric?.Dispose();
             waveProgress?.Dispose();
             stateMachine.Changed -= OnStateChanged;
             if (resort != null)
@@ -282,13 +286,20 @@ namespace ResortIsland.Waves
 
             var metrics = new List<IWaveMetric>();
             if (waveWaits != null) metrics.Add(new WaveRatingMetric(waveWaits));
+            drainDurationMetric = new DrainDurationMetric(stateMachine, () => Time.timeAsDouble);
+            metrics.Add(drainDurationMetric);
             if (resort != null)
             {
                 workerMoveMetric = new WorkerMoveMetric(stateMachine, resort);
                 metrics.Add(workerMoveMetric);
+                workerMovePromptMetric = new WorkerMovePromptMetric(stateMachine, resort, NeedStateOf, needId => Buildings != null ? Buildings.WaitingFor(needId) : 0);
+                metrics.Add(workerMovePromptMetric);
             }
             waveCompletionTracker = new WaveCompletionTracker(stateMachine, analytics, metrics.ToArray());
         }
+
+        private NeedState? NeedStateOf(string needId) =>
+            NeedStates != null && NeedStates.Needs.Contains(needId) ? NeedStates.StateOf(needId) : (NeedState?)null;
 
         private void BindArrival()
         {
