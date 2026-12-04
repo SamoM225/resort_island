@@ -25,7 +25,7 @@ namespace ResortIsland.Tests
             score.RecordWait("drinks", 0.0);
             plan = new WavePlan(1, 12, new List<NeedDemand> { new NeedDemand("drinks", 3) });
             view = new FakeSummaryView();
-            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, _ => 1.0, view);
+            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, () => new NoQueueTimes(), view);
         }
 
         [TearDown]
@@ -89,7 +89,7 @@ namespace ResortIsland.Tests
         public void Summary_CarriesTheEnergyAndTheResortValueOfTheWave()
         {
             presenter.Dispose();
-            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, _ => 1.0, view, rating => rating * 10);
+            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, () => new NoQueueTimes(), view, rating => rating * 10);
 
             GoToWaveComplete();
 

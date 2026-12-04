@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ResortIsland.Waves
 {
-    public class NeedStates : IDisposable
+    public class NeedStates : INeedQueueTimes, IDisposable
     {
         private class Need
         {

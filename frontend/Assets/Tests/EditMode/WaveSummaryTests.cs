@@ -6,7 +6,13 @@ namespace ResortIsland.Tests
 {
     public class WaveSummaryTests
     {
-        private static double Contribution(double wait) => wait <= 5.0 ? 1.0 : 0.2;
+        private FakeQueueTimes queues;
+
+        [SetUp]
+        public void SetUp()
+        {
+            queues = new FakeQueueTimes();
+        }
 
         private static void Add(Dictionary<string, List<double>> waits, string needId, params double[] needWaits)
         {
@@ -14,46 +20,38 @@ namespace ResortIsland.Tests
         }
 
         [Test]
-        public void ShortWaitsWentWell_LongWaitsNeedImprovement()
+        public void NeedsWithoutAQueueWentWell_NeedsWithALongQueueNeedImprovement()
         {
             var waits = new Dictionary<string, List<double>>();
             Add(waits, "rooms", 0, 1);
             Add(waits, "food", 20, 30);
+            queues.Set("food", 15, 0);
 
-            WaveSummary summary = WaveSummary.From(waits, 4, 4, Contribution);
+            WaveSummary summary = WaveSummary.From(waits, 4, 4, queues);
 
             CollectionAssert.AreEqual(new[] { "rooms" }, summary.WentWell);
             CollectionAssert.AreEqual(new[] { "food" }, summary.NeedsImprovement);
         }
 
         [Test]
-        public void Texts_NameTheNeeds()
+        public void Texts_NameTheNeedsAndTheReason()
         {
             var waits = new Dictionary<string, List<double>>();
             Add(waits, "rooms", 0);
             Add(waits, "drinks", 0);
             Add(waits, "food", 30);
+            queues.Set("food", 12, 0);
 
-            WaveSummary summary = WaveSummary.From(waits, 3, 3, Contribution);
+            WaveSummary summary = WaveSummary.From(waits, 3, 3, queues);
 
             Assert.AreEqual("Drinks & rooms went great!", summary.WentWellText);
-            Assert.AreEqual("Food capacity needs improvement", summary.ImprovementText);
-        }
-
-        [Test]
-        public void TheAverageOfTheWaitsDecides_NotASingleWait()
-        {
-            var waits = new Dictionary<string, List<double>>();
-            Add(waits, "food", 0, 20);
-
-            Assert.AreEqual(1, WaveSummary.From(waits, 2, 2, Contribution, 0.8).NeedsImprovement.Count);
-            Assert.AreEqual(1, WaveSummary.From(waits, 2, 2, Contribution, 0.5).WentWell.Count);
+            Assert.AreEqual("Food queued 12 s mostly without a Worker", summary.ImprovementText);
         }
 
         [Test]
         public void WithoutWaits_ThereAreNoTexts_ButTheCountsStay()
         {
-            WaveSummary summary = WaveSummary.From(new Dictionary<string, List<double>>(), 3, 5, Contribution);
+            WaveSummary summary = WaveSummary.From(new Dictionary<string, List<double>>(), 3, 5, queues);
 
             Assert.IsNull(summary.WentWellText);
             Assert.IsNull(summary.ImprovementText);
@@ -68,7 +66,7 @@ namespace ResortIsland.Tests
             Add(waits, "rooms", 0);
             Add(waits, "drinks", 0);
 
-            WaveSummary summary = WaveSummary.From(waits, 2, 2, Contribution);
+            WaveSummary summary = WaveSummary.From(waits, 2, 2, queues);
 
             CollectionAssert.AreEqual(new[] { "drinks", "rooms" }, summary.WentWell);
         }
@@ -76,10 +74,21 @@ namespace ResortIsland.Tests
         [Test]
         public void EnergyAndResortValue_AreCarried()
         {
-            WaveSummary summary = WaveSummary.From(new Dictionary<string, List<double>>(), 2, 2, Contribution, 0.8, 5, 15);
+            WaveSummary summary = WaveSummary.From(new Dictionary<string, List<double>>(), 2, 2, queues, 5, 15);
 
             Assert.AreEqual(5, summary.Energy);
             Assert.AreEqual(15, summary.ResortValue);
+        }
+
+        private class FakeQueueTimes : INeedQueueTimes
+        {
+            private readonly Dictionary<string, (double Queue, double Staffed)> times = new Dictionary<string, (double, double)>();
+
+            public void Set(string needId, double queueSeconds, double staffedSeconds) => times[needId] = (queueSeconds, staffedSeconds);
+
+            public double QueueSeconds(string needId) => times.TryGetValue(needId, out var time) ? time.Queue : 0;
+
+            public double StaffedQueueSeconds(string needId) => times.TryGetValue(needId, out var time) ? time.Staffed : 0;
         }
     }
 }
