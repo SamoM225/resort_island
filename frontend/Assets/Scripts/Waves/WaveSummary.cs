@@ -10,8 +10,10 @@ namespace ResortIsland.Waves
 
         private readonly string[] wentWell;
         private readonly string[] needsImprovement;
+        private readonly Dictionary<string, int> servedByNeed;
 
-        public WaveSummary(int served, int total, IEnumerable<string> wentWell, IEnumerable<string> needsImprovement, int energy = 0, int resortValue = 0)
+        public WaveSummary(int served, int total, IEnumerable<string> wentWell, IEnumerable<string> needsImprovement, int energy = 0, int resortValue = 0,
+            IReadOnlyDictionary<string, int> servedByNeed = null)
         {
             Served = served;
             Total = total;
@@ -19,9 +21,13 @@ namespace ResortIsland.Waves
             ResortValue = resortValue;
             this.wentWell = (wentWell ?? Enumerable.Empty<string>()).ToArray();
             this.needsImprovement = (needsImprovement ?? Enumerable.Empty<string>()).ToArray();
+            this.servedByNeed = servedByNeed != null
+                ? servedByNeed.ToDictionary(pair => pair.Key, pair => pair.Value)
+                : new Dictionary<string, int>();
         }
 
         public int Served { get; }
+        public IReadOnlyDictionary<string, int> ServedByNeed => servedByNeed;
         public int Total { get; }
         public int Energy { get; }
         public int ResortValue { get; }
@@ -46,6 +52,7 @@ namespace ResortIsland.Waves
 
             var good = new List<string>();
             var improve = new List<string>();
+            var servedByNeed = new Dictionary<string, int>();
 
             if (waits != null)
             {
@@ -53,6 +60,8 @@ namespace ResortIsland.Waves
                 {
                     if (need.Value == null || need.Value.Count == 0)
                         continue;
+
+                    servedByNeed[need.Key] = need.Value.Count;
 
                     double average = need.Value.Average(wait => contribution(wait));
                     if (average >= goodThreshold)
@@ -62,7 +71,7 @@ namespace ResortIsland.Waves
                 }
             }
 
-            return new WaveSummary(served, total, good, improve, energy, resortValue);
+            return new WaveSummary(served, total, good, improve, energy, resortValue, servedByNeed);
         }
 
         private static string Names(string[] needIds)
