@@ -33,6 +33,7 @@ namespace ResortIsland.Waves
         private WaveProgress waveProgress;
         private WaveNeedsProgress needsProgress;
         private WorkerMoveMetric workerMoveMetric;
+        private DrainDurationMetric drainDurationMetric;
         private ResortManager resort;
         private GameConfigs configs;
 
@@ -111,6 +112,7 @@ namespace ResortIsland.Waves
               NeedStates?.Dispose();
             needsProgress?.Dispose();
             workerMoveMetric?.Dispose();
+            drainDurationMetric?.Dispose();
             waveProgress?.Dispose();
             stateMachine.Changed -= OnStateChanged;
             if (resort != null)
@@ -282,6 +284,8 @@ namespace ResortIsland.Waves
 
             var metrics = new List<IWaveMetric>();
             if (waveWaits != null) metrics.Add(new WaveRatingMetric(waveWaits));
+            drainDurationMetric = new DrainDurationMetric(stateMachine, () => Time.timeAsDouble);
+            metrics.Add(drainDurationMetric);
             if (resort != null)
             {
                 workerMoveMetric = new WorkerMoveMetric(stateMachine, resort);
