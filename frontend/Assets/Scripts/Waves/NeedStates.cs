@@ -11,6 +11,8 @@ namespace ResortIsland.Waves
             public NeedStateMachine Machine;
             public double BottleneckSeconds;
             public double StaffedBottleneckSeconds;
+            public double QueueSeconds;
+            public double StaffedQueueSeconds;
         }
 
         private readonly IGameState state;
@@ -57,6 +59,12 @@ namespace ResortIsland.Waves
         public double StaffedBottleneckSeconds(string needId)
             => needId != null && needs.TryGetValue(needId, out Need need) ? need.StaffedBottleneckSeconds : 0;
 
+        public double QueueSeconds(string needId)
+            => needId != null && needs.TryGetValue(needId, out Need need) ? need.QueueSeconds : 0;
+
+        public double StaffedQueueSeconds(string needId)
+            => needId != null && needs.TryGetValue(needId, out Need need) ? need.StaffedQueueSeconds : 0;
+
         public void Unlock(string needId)
         {
             if (needId != null && needs.TryGetValue(needId, out Need need))
@@ -83,11 +91,18 @@ namespace ResortIsland.Waves
                 }
 
                 Need need = entry.Value;
+                bool staffed = buildings.Serves(entry.Key) && buildings.IsStaffed(entry.Key);
                 if (need.Machine.State == NeedState.Bottleneck)
                 {
                     need.BottleneckSeconds += seconds;
-                    if (buildings.Serves(entry.Key) && buildings.IsStaffed(entry.Key))
+                    if (staffed)
                         need.StaffedBottleneckSeconds += seconds;
+                }
+                if (waiting > threshold)
+                {
+                    need.QueueSeconds += seconds;
+                    if (staffed)
+                        need.StaffedQueueSeconds += seconds;
                 }
 
                 need.Machine.Tick(waiting, seated, closed, seconds);
