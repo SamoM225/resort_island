@@ -13,6 +13,7 @@ namespace ResortIsland.Waves
         [SerializeField] private PlayerEconomy economy;
 
         private WaveCompletePresenter presenter;
+        private WaveSummaryPresenter summaryPresenter;
         private WaveEnergyReward energyReward;
 
         private void Start()
@@ -23,7 +24,6 @@ namespace ResortIsland.Waves
                 return;
             }
 
-            // energy of the wave on Claim (energy.drop_by_rating), capped at max_energy by the economy
             energyReward = new WaveEnergyReward(waveController.State, () => waveController.Score, economy.RestoreEnergy);
 
             IGameState state = waveController.State;
@@ -36,11 +36,20 @@ namespace ResortIsland.Waves
 
             presenter = new WaveCompletePresenter(state, transitions, FindResult, CalculateCoins, ClaimRewards, view,
                 waveController.UpgradeStep);
+
+            GameConfigs configs = GameConfigService.Current;
+            if (configs != null)
+            {
+                WaveRating rating = WaveRating.From(configs);
+                GameTuning tuning = new GameTuning(configs);
+                summaryPresenter = new WaveSummaryPresenter(state, () => waveController.Score, wave => waveController.Planner?.Plan(wave), rating.Contribution, view, ratingValue => System.Convert.ToInt32(tuning.RatingValue(ratingValue)));
+            }
         }
 
         private void OnDestroy()
         {
             presenter?.Dispose();
+            summaryPresenter?.Dispose();
             energyReward?.Dispose();
         }
 
@@ -48,7 +57,6 @@ namespace ResortIsland.Waves
 
         private int CalculateCoins(IWaveResult result) => waveController.Score?.Coins ?? 0;
 
-        // Claim: the coins of the wave and the resort value of its rating (economy.resort_value_by_rating).
         private void ClaimRewards(int coins)
         {
             economy.AddCoins(coins);
