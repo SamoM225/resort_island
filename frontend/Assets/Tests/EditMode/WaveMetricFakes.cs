@@ -11,8 +11,8 @@ namespace ResortIsland.Tests
 
     internal class FakeWorkerMoves : IWorkerMoves
     {
-        public event Action Moved;
+        public event Action<string> Moved;
 
-        public void Move() => Moved?.Invoke();
+        public void Move(string needId = null) => Moved?.Invoke(needId);
     }
 }
