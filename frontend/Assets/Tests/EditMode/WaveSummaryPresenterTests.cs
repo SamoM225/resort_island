@@ -25,7 +25,7 @@ namespace ResortIsland.Tests
             score.RecordWait("drinks", 0.0);
             plan = new WavePlan(1, 12, new List<NeedDemand> { new NeedDemand("drinks", 3) });
             view = new FakeSummaryView();
-            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, _ => 1.0, view);
+            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, () => new NoQueueTimes(), view);
         }
 
         [TearDown]
@@ -89,19 +89,50 @@ namespace ResortIsland.Tests
         public void Summary_CarriesTheEnergyAndTheResortValueOfTheWave()
         {
             presenter.Dispose();
-            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, _ => 1.0, view, rating => rating * 10);
+            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, () => new NoQueueTimes(), view, rating => rating * 10);
 
             GoToWaveComplete();
 
             Assert.AreEqual(score.Energy, view.Summary.Energy);
             Assert.AreEqual(score.Rating * 10, view.Summary.ResortValue);
         }
+        [Test]
+        public void Summary_UsesTheQueueTimesOfTheWave()
+        {
+            presenter.Dispose();
+            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, () => new LongDrinksQueue(), view);
+
+            GoToWaveComplete();
+
+            CollectionAssert.IsEmpty(view.Summary.WentWell);
+            Assert.AreEqual("drinks", view.Summary.Improvements[0].NeedId);
+            Assert.AreEqual(ImprovementReason.NoWorker, view.Summary.Improvements[0].Reason);
+        }
+
+        [Test]
+        public void WithoutQueueTimes_EveryNeedWentWell()
+        {
+            presenter.Dispose();
+            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, () => null, view);
+
+            GoToWaveComplete();
+
+            CollectionAssert.AreEqual(new[] { "drinks" }, view.Summary.WentWell);
+        }
+
         private void GoToWaveComplete()
         {
             machine.TryStartWave();
             machine.TryTransitionTo(GameState.WaveActive);
             machine.TryTransitionTo(GameState.WaveResolving);
             machine.TryTransitionTo(GameState.WaveComplete);
+        }
+
+        private class LongDrinksQueue : INeedQueueTimes
+        {
+            public double QueueSeconds(string needId) => needId == "drinks" ? 15 : 0;
+
+            public double StaffedQueueSeconds(string needId) => 0;
         }
 
         private class FakeSummaryView : IWaveSummaryView

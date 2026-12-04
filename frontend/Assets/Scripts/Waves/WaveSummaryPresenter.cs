@@ -8,7 +8,7 @@ namespace ResortIsland.Waves
         private readonly IGameState state;
         private readonly Func<WaveScore> scoreProvider;
         private readonly Func<int, WavePlan> planProvider;
-        private readonly Func<double, double> contribution;
+        private readonly Func<INeedQueueTimes> queueTimes;
         private readonly IWaveSummaryView view;
         private readonly Func<int, int> resortValueFor;
 
@@ -16,14 +16,14 @@ namespace ResortIsland.Waves
             IGameState state,
             Func<WaveScore> scoreProvider,
             Func<int, WavePlan> planProvider,
-            Func<double, double> contribution,
+            Func<INeedQueueTimes> queueTimes,
             IWaveSummaryView view,
             Func<int, int> resortValueFor = null)
         {
             this.state = state ?? throw new ArgumentNullException(nameof(state));
             this.scoreProvider = scoreProvider ?? throw new ArgumentNullException(nameof(scoreProvider));
             this.planProvider = planProvider ?? throw new ArgumentNullException(nameof(planProvider));
-            this.contribution = contribution ?? throw new ArgumentNullException(nameof(contribution));
+            this.queueTimes = queueTimes ?? throw new ArgumentNullException(nameof(queueTimes));
             this.view = view ?? throw new ArgumentNullException(nameof(view));
             this.resortValueFor = resortValueFor;
 
@@ -54,7 +54,7 @@ namespace ResortIsland.Waves
             int total = Math.Max(plan?.Needs?.Sum(need => need.Units) ?? score.Units, score.Units);
             int resortValue = resortValueFor?.Invoke(score.Rating) ?? 0;
 
-            view.ShowSummary(WaveSummary.From(score.Waits, score.Units, total, contribution, WaveSummary.GoodThreshold, score.Energy, resortValue));
+            view.ShowSummary(WaveSummary.From(score.Waits, score.Units, total, queueTimes() ?? new NoQueueTimes(), score.Energy, resortValue));
         }
     }
 }
