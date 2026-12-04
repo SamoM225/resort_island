@@ -30,7 +30,7 @@ namespace ResortIsland.Resort
         private enum TileState
         {
             Appearing,
-            Idle,
+            Settled,
             Disappearing
         }
 
@@ -47,7 +47,7 @@ namespace ResortIsland.Resort
             public string Style;
             public int Level;
             public int ShownMask = -1;
-            /// Seconds left of the bounce of an idle tile, its length and strength.
+            /// Seconds left of the bounce of a settled tile, its length and strength.
             public float Pulse;
             public float PulseLength = PulseDuration;
             public float PulseStrength = 0.08f;
@@ -251,7 +251,7 @@ namespace ResortIsland.Resort
                     case TileState.Appearing:
                         if (tile.Time == 0f && dustEffect) SpawnDust(resort.CellToWorld(tile.Cell));
                         tile.Time += dt;
-                        if (tile.Time >= appearDuration) tile.State = TileState.Idle;
+                        if (tile.Time >= appearDuration) tile.State = TileState.Settled;
                         else busy = true;
                         break;
                     case TileState.Disappearing:
@@ -308,7 +308,7 @@ namespace ResortIsland.Resort
                         mask |= 1 << d;
 
                 if (mask == tile.ShownMask) continue;
-                if (tile.ShownMask >= 0 && tile.State == TileState.Idle && tile.Pulse <= 0f)
+                if (tile.ShownMask >= 0 && tile.State == TileState.Settled && tile.Pulse <= 0f)
                 {
                     tile.Pulse = tile.PulseLength = PulseDuration;
                     tile.PulseStrength = 0.08f;
