@@ -181,6 +181,40 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void QueueSeconds_CountOnlyTheTimeOverTheThreshold_AndTheStaffedPart()
+        {
+            StartWave();
+            Arrive(Drinks, 5);
+            Seconds(2);
+            Arrive(Drinks, 1);
+            Seconds(1);
+            buildings.SetBuildingState(Drinks, 0, 0, true);
+            Seconds(2);
+
+            Assert.AreEqual(3.0, states.QueueSeconds(Drinks), 1e-9, "4 waiting is at the threshold, 5 is over it");
+            Assert.AreEqual(2.0, states.StaffedQueueSeconds(Drinks), 1e-9);
+            Assert.AreEqual(0.0, states.QueueSeconds(Rooms), 1e-9);
+        }
+
+        [Test]
+        public void QueueSeconds_StartFromZeroInTheNextWave()
+        {
+            StartWave();
+            Arrive(Drinks, 6);
+            Seconds(3);
+            machine.TryTransitionTo(GameState.WaveResolving);
+            machine.TryTransitionTo(GameState.WaveComplete);
+            Assert.AreEqual(3.0, states.QueueSeconds(Drinks), 1e-9, "Wave Complete still reads this wave");
+            machine.TryTransitionTo(GameState.Upgrade);
+            machine.TryTransitionTo(GameState.AwaitingWave);
+
+            StartWave();
+
+            Assert.AreEqual(0.0, states.QueueSeconds(Drinks), 1e-9);
+            Assert.AreEqual(0.0, states.StaffedQueueSeconds(Drinks), 1e-9);
+        }
+
+        [Test]
         public void NextWave_StartsCalm()
         {
             StartWave();
