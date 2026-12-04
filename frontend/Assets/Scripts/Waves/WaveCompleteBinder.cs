@@ -41,7 +41,8 @@ namespace ResortIsland.Waves
             if (configs != null)
             {
                 WaveRating rating = WaveRating.From(configs);
-                summaryPresenter = new WaveSummaryPresenter(state, () => waveController.Score, wave => waveController.Planner?.Plan(wave), rating.Contribution, view);
+                GameTuning tuning = new GameTuning(configs);
+                summaryPresenter = new WaveSummaryPresenter(state, () => waveController.Score, wave => waveController.Planner?.Plan(wave), rating.Contribution, view, ratingValue => System.Convert.ToInt32(tuning.RatingValue(ratingValue)));
             }
         }
 

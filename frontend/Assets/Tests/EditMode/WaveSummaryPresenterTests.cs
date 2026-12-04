@@ -85,6 +85,17 @@ namespace ResortIsland.Tests
             Assert.IsNull(view.Summary);
         }
 
+        [Test]
+        public void Summary_CarriesTheEnergyAndTheResortValueOfTheWave()
+        {
+            presenter.Dispose();
+            presenter = new WaveSummaryPresenter(machine, () => score, wave => plan, _ => 1.0, view, rating => rating * 10);
+
+            GoToWaveComplete();
+
+            Assert.AreEqual(score.Energy, view.Summary.Energy);
+            Assert.AreEqual(score.Rating * 10, view.Summary.ResortValue);
+        }
         private void GoToWaveComplete()
         {
             machine.TryStartWave();

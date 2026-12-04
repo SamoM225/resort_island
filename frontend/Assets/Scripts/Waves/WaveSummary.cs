@@ -4,25 +4,27 @@ using System.Linq;
 
 namespace ResortIsland.Waves
 {
-
     public sealed class WaveSummary
     {
-
         public const double GoodThreshold = 0.8;
 
         private readonly string[] wentWell;
         private readonly string[] needsImprovement;
 
-        public WaveSummary(int served, int total, IEnumerable<string> wentWell, IEnumerable<string> needsImprovement)
+        public WaveSummary(int served, int total, IEnumerable<string> wentWell, IEnumerable<string> needsImprovement, int energy = 0, int resortValue = 0)
         {
             Served = served;
             Total = total;
+            Energy = energy;
+            ResortValue = resortValue;
             this.wentWell = (wentWell ?? Enumerable.Empty<string>()).ToArray();
             this.needsImprovement = (needsImprovement ?? Enumerable.Empty<string>()).ToArray();
         }
 
         public int Served { get; }
         public int Total { get; }
+        public int Energy { get; }
+        public int ResortValue { get; }
         public IReadOnlyList<string> WentWell => wentWell;
         public IReadOnlyList<string> NeedsImprovement => needsImprovement;
 
@@ -35,7 +37,9 @@ namespace ResortIsland.Waves
             int served,
             int total,
             Func<double, double> contribution,
-            double goodThreshold = GoodThreshold)
+            double goodThreshold = GoodThreshold,
+            int energy = 0,
+            int resortValue = 0)
         {
             if (contribution == null)
                 throw new ArgumentNullException(nameof(contribution));
@@ -58,7 +62,7 @@ namespace ResortIsland.Waves
                 }
             }
 
-            return new WaveSummary(served, total, good, improve);
+            return new WaveSummary(served, total, good, improve, energy, resortValue);
         }
 
         private static string Names(string[] needIds)

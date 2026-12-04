@@ -72,5 +72,14 @@ namespace ResortIsland.Tests
 
             CollectionAssert.AreEqual(new[] { "drinks", "rooms" }, summary.WentWell);
         }
+
+        [Test]
+        public void EnergyAndResortValue_AreCarried()
+        {
+            WaveSummary summary = WaveSummary.From(new Dictionary<string, List<double>>(), 2, 2, Contribution, 0.8, 5, 15);
+
+            Assert.AreEqual(5, summary.Energy);
+            Assert.AreEqual(15, summary.ResortValue);
+        }
     }
 }

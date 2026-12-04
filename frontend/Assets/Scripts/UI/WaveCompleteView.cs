@@ -28,6 +28,10 @@ namespace ResortIsland.UI
         [SerializeField] private GameObject improveRow;
         [SerializeField] private TMP_Text improveText;
 
+        [Header("Odmeny navyše")]
+        [SerializeField] private TMP_Text energyText;
+        [SerializeField] private TMP_Text resortValueText;
+
         [Header("Tlačidlo")]
         [SerializeField] private Button claimButton;
 
@@ -66,6 +70,11 @@ namespace ResortIsland.UI
 
             SetRow(goodRow, goodText, summary.WentWellText);
             SetRow(improveRow, improveText, summary.ImprovementText);
+
+            if (energyText != null)
+                energyText.text = $"+{summary.Energy} Energy";
+            if (resortValueText != null)
+                resortValueText.text = $"+{summary.ResortValue} Resort Value";
         }
 
         public void Hide() => panel.Close();
@@ -80,11 +89,5 @@ namespace ResortIsland.UI
         }
 
         private void OnClaimClicked() => Claimed?.Invoke();
-
-        [ContextMenu("Preview: ukáž výsledok")]
-        private void PreviewShow() => Show(4, false, 88, 120);
-
-        [ContextMenu("Preview: ukáž Perfect")]
-        private void PreviewPerfect() => Show(5, true, 100, 200);
     }
 }
