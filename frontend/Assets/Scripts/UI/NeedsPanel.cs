@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using ResortIsland.Waves;
 
@@ -28,21 +29,25 @@ namespace ResortIsland.UI
         [SerializeField] private NeedRowView[] rows;
         [SerializeField] private NeedRowData[] data;
 
+        [Header("Guest quote while a need is in a bottleneck")]
+        [SerializeField] private GameObject quoteCard;
+        [SerializeField] private TMP_Text quoteText;
+
         private bool live;
-        // bottleneck_threshold from the game configs; null = not set yet, then no row warns
         private int? warningThreshold;
 
         private void Start() => Refresh();
 
-        
+
         public void SetWarningThreshold(int threshold) => warningThreshold = threshold;
 
-        
+
         public void Show(IReadOnlyList<NeedRowState> needs)
         {
             live = true;
             if (rows == null) return;
 
+            string bottleneckName = null;
             for (int i = 0; i < rows.Length; i++)
             {
                 if (rows[i] == null) continue;
@@ -52,8 +57,23 @@ namespace ResortIsland.UI
                 if (!hasNeed) continue;
 
                 NeedRowState need = needs[i];
-                rows[i].Set(need.Name, need.Served, need.Total, need.Queue, warningThreshold.HasValue && need.Queue > warningThreshold.Value);
+                bool queueWarning = warningThreshold.HasValue && need.Queue > warningThreshold.Value;
+                rows[i].Set(need.Name, need.Served, need.Total, need.Queue, need.State, queueWarning);
+
+                if (bottleneckName == null && need.State == NeedState.Bottleneck)
+                    bottleneckName = need.Name;
             }
+
+            ShowQuote(bottleneckName);
+        }
+
+        private void ShowQuote(string bottleneckName)
+        {
+            bool has = !string.IsNullOrEmpty(bottleneckName);
+            if (quoteCard != null)
+                quoteCard.SetActive(has);
+            if (quoteText != null && has)
+                quoteText.text = NeedTexts.GuestQuote(bottleneckName);
         }
 
         [ContextMenu("Refresh")]
@@ -73,7 +93,7 @@ namespace ResortIsland.UI
         }
 
 #if UNITY_EDITOR
-       
+
         private void OnValidate() => UnityEditor.EditorApplication.delayCall += DelayedRefresh;
 
         private void DelayedRefresh()
