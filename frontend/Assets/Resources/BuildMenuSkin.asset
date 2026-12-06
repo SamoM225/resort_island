@@ -39,3 +39,4 @@ MonoBehaviour:
   gearIcon: {fileID: 21300000, guid: b87134d87da5594a99f5cc76e24c085e, type: 3}
   energyIcon: {fileID: 21300000, guid: b0f2381097915f96910b2c9d02bbb7d5, type: 3}
   crownIcon: {fileID: 21300000, guid: 8ff1ffc746535227918ae3aae8ea01da, type: 3}
+  gemIcon: {fileID: 21300000, guid: 1af66345753956c08704accfe3ecc271, type: 3}

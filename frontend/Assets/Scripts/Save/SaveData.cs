@@ -32,6 +32,7 @@ namespace ResortIsland.Save
         /// While true the save is not uploaded, so a fresh game never overwrites progress that could be restored.
         /// </summary>
         public bool backupCheckPending;
+        public List<WaveRecordSave> waveHistory = new List<WaveRecordSave>();
 
         public static SaveData CreateNew(PlayerEconomyConfig config)
         {
@@ -63,6 +64,8 @@ namespace ResortIsland.Save
                 resort.unlocks = new List<string>();
             if (wave == null)
                 wave = new WaveSaveData();
+            if (waveHistory == null)
+                waveHistory = new List<WaveRecordSave>();
             wave.nextWave = Mathf.Max(1, wave.nextWave);
             if (string.IsNullOrEmpty(wave.state))
                 wave.state = WaveSaveData.AwaitingWave;

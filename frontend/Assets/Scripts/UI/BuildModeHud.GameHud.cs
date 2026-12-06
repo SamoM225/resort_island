@@ -58,6 +58,7 @@ namespace ResortIsland.UI
         private TMP_Text coinsText;
         private TMP_Text energyText;
         private TMP_Text valueText;
+        private TMP_Text gemsText;
 
         // next wave card
         private RectTransform waveCard;
@@ -125,6 +126,7 @@ namespace ResortIsland.UI
                 coinsText.text = economy.Coins.ToString("N0");
                 energyText.text = economy.Energy.ToString("N0");
                 valueText.text = economy.ResortValue.ToString("N0");
+                if (gemsText != null) gemsText.text = economy.Gems.ToString("N0");
             }
 
             bool ready = startWave.interactable;
@@ -507,6 +509,7 @@ namespace ResortIsland.UI
             coinsText = NewStat("Coins", coinIcon, 100f, true);
             energyText = NewStat("Energy", skin != null ? skin.EnergyIcon : null, 104f, false);
             valueText = NewStat("Resort Value", skin != null ? skin.CrownIcon : null, 104f, false);
+            gemsText = NewStat("Gems", skin != null ? skin.GemIcon : null, 104f, false);
         }
 
         private TMP_Text NewStat(string name, Sprite icon, float iconSize, bool plus)
