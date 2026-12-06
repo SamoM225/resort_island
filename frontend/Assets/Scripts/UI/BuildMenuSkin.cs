@@ -36,7 +36,7 @@ namespace ResortIsland.UI
         [SerializeField] private Sprite gearIcon;
         [SerializeField] private Sprite energyIcon;
         [SerializeField] private Sprite crownIcon;
-
+        [SerializeField] private Sprite gemIcon;
         public Sprite ToolbarPlank => toolbarPlank;
         public Sprite ButtonGrey => buttonGrey;
         public Sprite ButtonRoundGreen => buttonRoundGreen;
@@ -44,6 +44,7 @@ namespace ResortIsland.UI
         public Sprite GearIcon => gearIcon;
         public Sprite EnergyIcon => energyIcon;
         public Sprite CrownIcon => crownIcon;
+        public Sprite GemIcon => gemIcon;
 
         public Sprite ButtonTeal => buttonTeal;
         public Sprite ShipIcon => shipIcon;
