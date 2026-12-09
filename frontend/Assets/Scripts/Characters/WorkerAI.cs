@@ -23,6 +23,7 @@ namespace ResortIsland.Characters
 
         public PlacedBuilding AssignedBuilding => assignedBuilding;
         public Vector3Int AssignedSlot => assignedSlot;
+        public bool IsOnBreak { get; private set; }
 
         public void Initialize(ResortManager manager)
         {
@@ -45,8 +46,28 @@ namespace ResortIsland.Characters
                 resort.SelectWorker(this);
         }
 
-        public void Assign(PlacedBuilding building, Vector3Int slot)
+        public bool Assign(PlacedBuilding building, Vector3Int slot)
         {
+            if (IsOnBreak) return false;
+
+            WorkerBuildingOccupancy nextOccupancy = null;
+            if (building != null)
+            {
+                nextOccupancy = building.GetComponent<WorkerBuildingOccupancy>();
+                if (nextOccupancy == null)
+                    nextOccupancy = building.gameObject.AddComponent<WorkerBuildingOccupancy>();
+                if (!nextOccupancy.TryOccupy(this))
+                    return false;
+            }
+
+            if (assignedBuilding != null && assignedBuilding != building)
+            {
+                WorkerBuildingOccupancy previousOccupancy =
+                    assignedBuilding.GetComponent<WorkerBuildingOccupancy>();
+                if (previousOccupancy != null)
+                    previousOccupancy.Release(this);
+            }
+
             assignedBuilding = building;
             assignedSlot = slot;
             cell = resort != null ? resort.WorldToCell(transform.position) : slot;
@@ -55,6 +76,25 @@ namespace ResortIsland.Characters
             gameObject.name = building != null && building.Config != null
                 ? "Worker -> " + building.Config.DisplayName
                 : "Worker (unassigned)";
+            return true;
+        }
+
+        public void BeginBreak()
+        {
+            IsOnBreak = true;
+            if (view != null) view.SetState(CharacterState.Rest);
+        }
+
+        public void EndBreak()
+        {
+            IsOnBreak = false;
+        }
+
+        private void OnDestroy()
+        {
+            if (assignedBuilding == null) return;
+            WorkerBuildingOccupancy occupancy = assignedBuilding.GetComponent<WorkerBuildingOccupancy>();
+            if (occupancy != null) occupancy.Release(this);
         }
 
         public void SetSelected(bool value)
@@ -66,7 +106,7 @@ namespace ResortIsland.Characters
 
         private void Update()
         {
-            if (!initialized || resort == null || !resort.IsReady) return;
+            if (!initialized || resort == null || !resort.IsReady || IsOnBreak) return;
 
             Vector3Int goal = assignedSlot;
             if (assignedBuilding != null)
