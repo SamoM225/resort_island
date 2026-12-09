@@ -112,6 +112,22 @@ namespace ResortIsland.Tests
             Assert.AreEqual(GameState.WaveComplete, machine.Current);
         }
 
+        [Test]
+        public void WaveWaitsForSpawnedGuestsToFinishTheirServiceCycles()
+        {
+            bool guestActive = true;
+            drain = new WaveDrain(machine, machine, arrivals, () => queues, () => !guestActive);
+            StartWave();
+            arrivals.Tick(90.0);
+
+            drain.Check();
+            Assert.AreEqual(GameState.WaveResolving, machine.Current);
+
+            guestActive = false;
+            drain.Check();
+            Assert.AreEqual(GameState.WaveComplete, machine.Current);
+        }
+
         private void StartWave()
         {
             machine.TryStartWave();

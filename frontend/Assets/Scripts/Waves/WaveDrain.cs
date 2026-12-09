@@ -10,13 +10,16 @@ namespace ResortIsland.Waves
         private readonly IGameStateTransitions transitions;
         private readonly WaveArrivalsPresenter arrivals;
         private readonly Func<IEnumerable<IBuildingQueue>> queues;
+        private readonly Func<bool> guestsClear;
 
-        public WaveDrain(IGameState state, IGameStateTransitions transitions, WaveArrivalsPresenter arrivals, Func<IEnumerable<IBuildingQueue>> queues)
+        public WaveDrain(IGameState state, IGameStateTransitions transitions, WaveArrivalsPresenter arrivals,
+            Func<IEnumerable<IBuildingQueue>> queues, Func<bool> guestsClear = null)
         {
             this.state = state ?? throw new ArgumentNullException(nameof(state));
             this.transitions = transitions ?? throw new ArgumentNullException(nameof(transitions));
             this.arrivals = arrivals ?? throw new ArgumentNullException(nameof(arrivals));
             this.queues = queues ?? throw new ArgumentNullException(nameof(queues));
+            this.guestsClear = guestsClear ?? (() => true);
         }
 
         public void Check()
@@ -28,6 +31,7 @@ namespace ResortIsland.Waves
                 transitions.TryTransitionTo(GameState.WaveComplete);
         }
 
-        private bool AllClear() => (queues() ?? Enumerable.Empty<IBuildingQueue>()).All(queue => queue.IsClear);
+        private bool AllClear()
+            => (queues() ?? Enumerable.Empty<IBuildingQueue>()).All(queue => queue.IsClear) && guestsClear();
     }
 }

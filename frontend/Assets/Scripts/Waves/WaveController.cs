@@ -22,6 +22,8 @@ namespace ResortIsland.Waves
 
         private readonly GameStateMachine stateMachine = new GameStateMachine();
         private readonly Dictionary<string, int> buildingIndexByNeed = new Dictionary<string, int>();
+        private readonly Dictionary<string, Queue<GuestAI>> guestsByNeed = new Dictionary<string, Queue<GuestAI>>();
+        private readonly HashSet<GuestAI> trackedGuests = new HashSet<GuestAI>();
         private StartWavePresenter startWavePresenter;
         private WaveForecastPresenter waveForecastPresenter;
         private WaveCompletionTracker waveCompletionTracker;
@@ -98,6 +100,15 @@ namespace ResortIsland.Waves
                     ? BuildingSeats.For(configs.Buildings, building.Level)
                     : 0;
                 Buildings.SetBuildingState(needId, index, seats, resort.HasWorkerAtBuilding(building));
+
+                BuildingQueueIndicator indicator = building.GetComponent<BuildingQueueIndicator>();
+                if (indicator == null) indicator = building.gameObject.AddComponent<BuildingQueueIndicator>();
+                BuildingService service = index < Buildings.CountFor(needId) ? Buildings.ServiceFor(needId, index) : null;
+                bool visible = stateMachine.Current == GameState.WaveActive || stateMachine.Current == GameState.WaveResolving;
+                indicator.Bind(service, visible);
+                BuildingServiceLink serviceLink = building.GetComponent<BuildingServiceLink>();
+                if (serviceLink == null) serviceLink = building.gameObject.AddComponent<BuildingServiceLink>();
+                serviceLink.Bind(Buildings, service);
             }
         }
 
@@ -107,6 +118,7 @@ namespace ResortIsland.Waves
             waveForecastPresenter?.Dispose();
             waveCompletionTracker?.Dispose();
             guestArrivalPresenter?.Dispose();
+            if (Arrivals != null) Arrivals.UnitArrived -= OnUnitArrived;
             Arrivals?.Dispose();
             waveWaits?.Dispose();
             waveScoreReport?.Dispose();
@@ -117,6 +129,16 @@ namespace ResortIsland.Waves
             drainDurationMetric?.Dispose();
             waveProgress?.Dispose();
             stateMachine.Changed -= OnStateChanged;
+            if (guestSpawner != null) guestSpawner.GuestSpawned -= OnGuestSpawned;
+            ResetGuestServiceLinks();
+            if (resort != null)
+                foreach (PlacedBuilding building in resort.Buildings)
+                {
+                    BuildingQueueIndicator indicator = building != null ? building.GetComponent<BuildingQueueIndicator>() : null;
+                    if (indicator != null) indicator.Bind(null, false);
+                    BuildingServiceLink serviceLink = building != null ? building.GetComponent<BuildingServiceLink>() : null;
+                    if (serviceLink != null) serviceLink.Bind(null, null);
+                }
             if (resort != null)
             {
                 resort.SitesChanged -= RefreshPlan;
@@ -196,6 +218,7 @@ namespace ResortIsland.Waves
             switch (current)
             {
                 case GameState.WaveIncoming:
+                    ResetGuestServiceLinks();
                     SyncBuildings();
                     break;
                 case GameState.WaveActive:
@@ -203,6 +226,7 @@ namespace ResortIsland.Waves
                     if (plan != null) resort.RecordPlayedNeeds(plan.Needs.Select(need => need.NeedId));
                     break;
                 case GameState.WaveComplete:
+                    ResetGuestServiceLinks();
                     resort.RecordWaveCompleted(stateMachine.NextWave);
                     break;
             }
@@ -215,6 +239,55 @@ namespace ResortIsland.Waves
                 Buildings.SetCount(needId, resort.CountServing(needId));
             BuildingQueues.Clear();
             BuildingQueues.AddRange(Buildings.Queues);
+        }
+
+        private void OnGuestSpawned(GuestAI guest, string needId)
+        {
+            if (guest == null) return;
+            trackedGuests.Add(guest);
+            if (string.IsNullOrEmpty(needId)) return;
+            if (!guestsByNeed.TryGetValue(needId, out Queue<GuestAI> guests))
+                guestsByNeed[needId] = guests = new Queue<GuestAI>();
+            guests.Enqueue(guest);
+        }
+
+        private void OnUnitArrived(string needId)
+        {
+            GuestAI guest = null;
+            if (guestsByNeed.TryGetValue(needId, out Queue<GuestAI> guests))
+            {
+                while (guests.Count > 0 && guest == null)
+                    guest = guests.Dequeue();
+            }
+
+            if (guest == null)
+            {
+                Buildings.Arrive(needId);
+                return;
+            }
+
+            BuildingService service = Buildings.Arrive(needId, guest);
+            guest.BindWaveService(Buildings, service, guest, BuildingForService(service));
+        }
+
+        private PlacedBuilding BuildingForService(BuildingService service)
+        {
+            if (resort == null || service == null) return null;
+            foreach (PlacedBuilding building in resort.Buildings)
+            {
+                BuildingServiceLink link = building != null ? building.GetComponent<BuildingServiceLink>() : null;
+                if (link != null && ReferenceEquals(link.Service, service))
+                    return building;
+            }
+            return null;
+        }
+
+        private void ResetGuestServiceLinks()
+        {
+            foreach (GuestAI guest in trackedGuests)
+                if (guest != null) guest.BindWaveService(null, null, null, null);
+            trackedGuests.Clear();
+            guestsByNeed.Clear();
         }
 
         private IEnumerable<string> ActiveNeeds()
@@ -323,7 +396,8 @@ namespace ResortIsland.Waves
             Arrivals = new WaveArrivalsPresenter(stateMachine, Planner, configs.WaveSystem.WaveTimerS);
             Buildings = WaveBuildings.From(configs);
             BuildingQueues.AddRange(Buildings.Queues);
-            Arrivals.UnitArrived += Buildings.Arrive;
+            if (guestSpawner != null) guestSpawner.GuestSpawned += OnGuestSpawned;
+            Arrivals.UnitArrived += OnUnitArrived;
             waveTicker = new WaveTicker(Arrivals, Buildings);
             NeedStates = new NeedStates(stateMachine, Buildings,
                 () => Arrivals.Current != null && Arrivals.Current.AllArrived,
@@ -335,7 +409,8 @@ namespace ResortIsland.Waves
             waveWaits = new WaveWaits(stateMachine, WaveRating.From(configs), Buildings);
             IBackendClient client = new UnityBackendClient();
             waveScoreReport = new WaveScoreReport(stateMachine, waveWaits, new WaveResultReporter(client, new AnonymousPlayerAuth(client, new PlayerPrefsTokenStore())));
-            waveDrain = new WaveDrain(stateMachine, stateMachine, Arrivals, () => BuildingQueues);
+            waveDrain = new WaveDrain(stateMachine, stateMachine, Arrivals, () => BuildingQueues,
+                () => trackedGuests.All(guest => guest == null || guest.State == GuestState.Leaving));
         }
     }
 }
