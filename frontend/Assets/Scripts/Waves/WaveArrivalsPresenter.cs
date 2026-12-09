@@ -2,7 +2,7 @@ using System;
 
 namespace ResortIsland.Waves
 {
-    public class WaveArrivalsPresenter : IDisposable
+    public class WaveArrivalsPresenter : IDisposable, IWaveArrivalSource
     {
         private readonly IGameState state;
         private readonly IWavePlanner planner;
@@ -20,7 +20,7 @@ namespace ResortIsland.Waves
             state.Changed += OnStateChanged;
         }
 
-        public event Action<string> UnitArrived;
+        public event Action<WaveArrivalUnit> UnitArrived;
 
         public WaveArrivals Current { get; private set; }
 
@@ -56,6 +56,6 @@ namespace ResortIsland.Waves
             Current = null;
         }
 
-        private void OnUnitArrived(string needId) => UnitArrived?.Invoke(needId);
+        private void OnUnitArrived(WaveArrivalUnit unit) => UnitArrived?.Invoke(unit);
     }
 }

@@ -99,6 +99,27 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void TicketsHaveDistinctSpotsAndAdvanceInQueueOrder()
+        {
+            BuildingService service = Building(staffed: true);
+            var tickets = new List<ServiceTicket>();
+            for (int i = 0; i < 5; i++)
+                tickets.Add(service.Arrive());
+
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4 }, tickets.ConvertAll(ticket => ticket.Spot));
+            Assert.AreEqual(0, tickets[3].QueuePosition);
+            Assert.AreEqual(1, tickets[4].QueuePosition);
+
+            service.Tick(rules.ServiceTime);
+
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, tickets.GetRange(0, 3).ConvertAll(ticket => ticket.CompletedSpot));
+            CollectionAssert.AreEqual(new[] { TicketState.Served, TicketState.Served, TicketState.Served, TicketState.Seated, TicketState.Seated },
+                tickets.ConvertAll(ticket => ticket.State));
+            Assert.AreEqual(0, tickets[3].Spot);
+            Assert.AreEqual(1, tickets[4].Spot);
+        }
+
+        [Test]
         public void StaffedBuilding_ServesAGuestInServiceTime()
         {
             BuildingService service = Building(staffed: true);

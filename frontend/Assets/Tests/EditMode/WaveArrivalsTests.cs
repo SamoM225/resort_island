@@ -13,14 +13,14 @@ namespace ResortIsland.Tests
     {
         private GameConfigs configs;
         private ScriptedWavePlanner planner;
-        private List<string> arrived;
+        private List<WaveArrivalUnit> arrived;
 
         [SetUp]
         public void SetUp()
         {
             configs = GameConfigs.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "Tests/EditMode/Fixtures/configs_response.json")));
             planner = new ScriptedWavePlanner(configs.Waves, StartingNeeds.From(configs.Buildings));
-            arrived = new List<string>();
+            arrived = new List<WaveArrivalUnit>();
         }
 
         private WaveArrivals ArrivalsOf(WavePlan plan)
@@ -47,9 +47,9 @@ namespace ResortIsland.Tests
 
             Assert.AreEqual(22, arrivals.Total);
             Assert.IsTrue(arrivals.AllArrived);
-            Assert.AreEqual(8, arrived.Count(need => need == "rooms"));
-            Assert.AreEqual(8, arrived.Count(need => need == "drinks"));
-            Assert.AreEqual(6, arrived.Count(need => need == "food"));
+            Assert.AreEqual(8, arrived.Count(unit => unit.NeedId == "rooms"));
+            Assert.AreEqual(8, arrived.Count(unit => unit.NeedId == "drinks"));
+            Assert.AreEqual(6, arrived.Count(unit => unit.NeedId == "food"));
         }
 
         [Test]
@@ -99,7 +99,8 @@ namespace ResortIsland.Tests
 
             arrivals.Tick(15.0);
 
-            CollectionAssert.AreEqual(new[] { "rooms", "drinks", "food" }, arrived);
+            CollectionAssert.AreEqual(new[] { "rooms", "drinks", "food" },
+                arrived.ConvertAll(unit => unit.NeedId));
             Assert.AreEqual(7.5, arrivals.TimeUntilNext, 1e-9);
         }
 
@@ -120,7 +121,7 @@ namespace ResortIsland.Tests
         public void Arrivals_DoNotDependOnFrameLength()
         {
             ArrivalsOf(planner.Plan(5)).Tick(90.0);
-            List<string> oneFrame = new List<string>(arrived);
+            List<string> oneFrame = arrived.ConvertAll(unit => unit.Id);
 
             arrived.Clear();
             WaveArrivals manyFrames = ArrivalsOf(planner.Plan(5));
@@ -128,7 +129,26 @@ namespace ResortIsland.Tests
                 manyFrames.Tick(1.0 / 60.0);
 
             Assert.IsTrue(manyFrames.AllArrived);
-            CollectionAssert.AreEqual(oneFrame, arrived);
+            CollectionAssert.AreEqual(oneFrame, arrived.ConvertAll(unit => unit.Id));
+        }
+
+        [Test]
+        public void RepeatedNeedUnitsHaveDistinctStableWaveIdentities()
+        {
+            WavePlan plan = new WavePlan(7, 3, new[]
+            {
+                new NeedDemand("food", 2),
+                new NeedDemand("food", 1)
+            });
+            ArrivalsOf(plan).Tick(90.0);
+            List<string> firstIds = arrived.ConvertAll(unit => unit.Id);
+
+            arrived.Clear();
+            ArrivalsOf(plan).Tick(90.0);
+
+            Assert.AreEqual(3, firstIds.Distinct().Count());
+            CollectionAssert.AreEqual(firstIds, arrived.ConvertAll(unit => unit.Id));
+            Assert.IsTrue(arrived.TrueForAll(unit => unit.Wave == 7 && unit.NeedId == "food"));
         }
 
         [Test]

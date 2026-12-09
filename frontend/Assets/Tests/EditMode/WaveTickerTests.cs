@@ -19,7 +19,7 @@ namespace ResortIsland.Tests
             machine = new GameStateMachine();
             arrivals = new WaveArrivalsPresenter(machine, new OnePlan(new WavePlan(1, 8, new[] { new NeedDemand("drinks", 8) })), 90.0);
             buildings = new WaveBuildings(new[] { new BuildingService("drinks", 1, new ServiceRules(12, 1, 0.33)) { Staffed = true } });
-            arrivals.UnitArrived += buildings.Arrive;
+            arrivals.UnitArrived += unit => buildings.Arrive(unit.NeedId);
             ticker = new WaveTicker(arrivals, buildings);
             waits = new List<double>();
             buildings.UnitSeated += (needId, wait) => waits.Add(wait);

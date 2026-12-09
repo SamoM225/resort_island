@@ -1,5 +1,5 @@
-using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Tilemaps;
@@ -343,7 +343,6 @@ namespace ResortIsland.Resort
             placed.Init(config);
             placed.SetRotation(rotation);
             placed.SiteId = siteId;
-            placed.gameObject.AddComponent<BuildingOccupancy>().Init(Tuning.Capacity(placed.Level));
             Register(placed, origin);
             buildings.Add(placed);
             if (siteId != null) bySite[siteId] = placed;

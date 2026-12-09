@@ -26,6 +26,7 @@ namespace ResortIsland.Waves
         private WaveForecastPresenter waveForecastPresenter;
         private WaveCompletionTracker waveCompletionTracker;
         private GuestArrivalPresenter guestArrivalPresenter;
+        private WaveGuests waveGuests;
         private WaveDrain waveDrain;
         private WaveTicker waveTicker;
         private WaveWaits waveWaits;
@@ -107,10 +108,11 @@ namespace ResortIsland.Waves
             waveForecastPresenter?.Dispose();
             waveCompletionTracker?.Dispose();
             guestArrivalPresenter?.Dispose();
+            waveGuests?.Dispose();
             Arrivals?.Dispose();
             waveWaits?.Dispose();
             waveScoreReport?.Dispose();
-              NeedStates?.Dispose();
+            NeedStates?.Dispose();
             needsProgress?.Dispose();
             workerMoveMetric?.Dispose();
             workerMovePromptMetric?.Dispose();
@@ -123,7 +125,7 @@ namespace ResortIsland.Waves
                 resort.SitesChanged -= UnlockNeeds;
             }
         }
-          /// The wave and state from the save, before anything is bound: a wave killed midway starts again,
+        /// The wave and state from the save, before anything is bound: a wave killed midway starts again,
         /// Wave Complete not claimed yet comes back with its result (returned, rated again from the saved waits).
         private WaveScore RestoreProgress()
         {
@@ -306,13 +308,22 @@ namespace ResortIsland.Waves
             if (Planner == null)
                 return;
 
-            if (ferryArrival == null || guestSpawner == null)
+            if (guestSpawner == null)
             {
-                Debug.LogError("[WaveController] Ferry arrival or guest spawner is not assigned! Please assign them in the inspector.");
-                return;
+                Debug.LogError("[WaveController] Guest spawner is not assigned! Please assign it in the inspector.");
+            }
+            else if (Arrivals != null && Buildings != null)
+            {
+                waveGuests = new WaveGuests(Arrivals, Buildings, guestSpawner,
+                    message => Debug.LogWarning("[WaveController] " + message));
             }
 
-            guestArrivalPresenter = new GuestArrivalPresenter(stateMachine, stateMachine, Planner, ferryArrival, guestSpawner);
+            if (ferryArrival == null)
+            {
+                Debug.LogError("[WaveController] Ferry arrival is not assigned! Please assign it in the inspector.");
+                return;
+            }
+            guestArrivalPresenter = new GuestArrivalPresenter(stateMachine, stateMachine, ferryArrival);
         }
 
         private void BindWaveArrivals()
@@ -323,7 +334,6 @@ namespace ResortIsland.Waves
             Arrivals = new WaveArrivalsPresenter(stateMachine, Planner, configs.WaveSystem.WaveTimerS);
             Buildings = WaveBuildings.From(configs);
             BuildingQueues.AddRange(Buildings.Queues);
-            Arrivals.UnitArrived += Buildings.Arrive;
             waveTicker = new WaveTicker(Arrivals, Buildings);
             NeedStates = new NeedStates(stateMachine, Buildings,
                 () => Arrivals.Current != null && Arrivals.Current.AllArrived,

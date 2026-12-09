@@ -10,7 +10,7 @@ namespace ResortIsland.Tests
         private GameStateMachine machine;
         private Dictionary<int, WavePlan> plans;
         private WaveArrivalsPresenter presenter;
-        private List<string> arrived;
+        private List<WaveArrivalUnit> arrived;
 
         [SetUp]
         public void SetUp()
@@ -22,7 +22,7 @@ namespace ResortIsland.Tests
                 [2] = new WavePlan(2, 6, new[] { new NeedDemand("rooms", 4) })
             };
             presenter = new WaveArrivalsPresenter(machine, new FakePlanner(plans), 90.0);
-            arrived = new List<string>();
+            arrived = new List<WaveArrivalUnit>();
             presenter.UnitArrived += arrived.Add;
         }
 
@@ -51,6 +51,8 @@ namespace ResortIsland.Tests
             presenter.Tick(90.0);
 
             Assert.AreEqual(5, arrived.Count);
+            Assert.IsTrue(arrived.TrueForAll(unit => unit.Wave == 1));
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3, 4 }, arrived.ConvertAll(unit => unit.UnitIndex));
             Assert.IsTrue(presenter.Current.AllArrived);
         }
 
@@ -81,7 +83,9 @@ namespace ResortIsland.Tests
             StartWave();
             presenter.Tick(90.0);
 
-            CollectionAssert.AreEqual(new[] { "rooms", "rooms", "rooms", "rooms" }, arrived);
+            CollectionAssert.AreEqual(new[] { "rooms", "rooms", "rooms", "rooms" },
+                arrived.ConvertAll(unit => unit.NeedId));
+            Assert.IsTrue(arrived.TrueForAll(unit => unit.Wave == 2));
         }
 
         [Test]

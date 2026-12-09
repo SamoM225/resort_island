@@ -34,19 +34,22 @@ namespace ResortIsland.Waves
 
         public int CountFor(string needId) => needId != null && byNeed.TryGetValue(needId, out var list) ? list.Count : 0;
 
-        public void Arrive(string needId)
+        public ServiceTicket Arrive(string needId)
         {
             if (needId == null || !byNeed.TryGetValue(needId, out List<BuildingService> list) || list.Count == 0)
                 throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
 
             // the shortest queue, then the most free seats; the first building on a tie
-            BuildingService best = list[0];
-            foreach (BuildingService building in list)
-                if (building.Waiting < best.Waiting ||
-                    (building.Waiting == best.Waiting && building.Seats - building.Seated > best.Seats - best.Seated))
-                    best = building;
-            best.Arrive();
+            int best = 0;
+            for (int index = 1; index < list.Count; index++)
+                if (list[index].Waiting < list[best].Waiting ||
+                    (list[index].Waiting == list[best].Waiting &&
+                     list[index].Seats - list[index].Seated > list[best].Seats - list[best].Seated))
+                    best = index;
+            ServiceTicket ticket = list[best].Arrive();
+            ticket.BuildingIndex = best;
             UnitArrived?.Invoke(needId);
+            return ticket;
         }
 
         public int WaitingFor(string needId)

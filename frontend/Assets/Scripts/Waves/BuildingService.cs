@@ -9,8 +9,8 @@ namespace ResortIsland.Waves
         private const double Done = 1.0 - 1e-9;
 
         private readonly ServiceRules rules;
-        private readonly List<double> progress = new List<double>();
-        private readonly Queue<double> arrivals = new Queue<double>();
+        private readonly List<Unit> seated = new List<Unit>();
+        private readonly List<Unit> waiting = new List<Unit>();
         private double clock;
 
         public BuildingService(string needId, int seats, ServiceRules rules)
@@ -30,9 +30,9 @@ namespace ResortIsland.Waves
 
         public string NeedId { get; }
         public int Seats { get; private set; }
-        public int Seated => progress.Count;
-        public int Waiting => arrivals.Count;
-        public bool IsClear => progress.Count == 0 && arrivals.Count == 0;
+        public int Seated => seated.Count;
+        public int Waiting => waiting.Count;
+        public bool IsClear => seated.Count == 0 && waiting.Count == 0;
         public bool Staffed { get; set; }
 
         /// The building was upgraded (only between waves, the queue is empty then). Guests already
@@ -46,10 +46,12 @@ namespace ResortIsland.Waves
             SeatWaiting();
         }
 
-        public void Arrive()
+        public ServiceTicket Arrive()
         {
-            arrivals.Enqueue(clock);
+            var unit = new Unit(clock, new ServiceTicket(this));
+            waiting.Add(unit);
             SeatWaiting();
+            return unit.Ticket;
         }
 
         public void Tick(double seconds)
@@ -58,9 +60,9 @@ namespace ResortIsland.Waves
                 throw new ArgumentOutOfRangeException(nameof(seconds), "Time cannot go back.");
 
             double rate = rules.ProgressPerSecond(Staffed);
-            while (progress.Count > 0)
+            while (seated.Count > 0)
             {
-                double untilNextServed = (1.0 - progress.Max()) / rate;
+                double untilNextServed = (1.0 - seated.Max(unit => unit.Progress)) / rate;
                 if (untilNextServed > seconds)
                     break;
 
@@ -73,33 +75,68 @@ namespace ResortIsland.Waves
             Advance(seconds, rate);
         }
 
+        internal int PositionOf(ServiceTicket ticket)
+        {
+            for (int position = 0; position < waiting.Count; position++)
+                if (waiting[position].Ticket == ticket)
+                    return position;
+            return -1;
+        }
+
         private void Advance(double seconds, double rate)
         {
             clock += seconds;
-            for (int seat = 0; seat < progress.Count; seat++)
-                progress[seat] += seconds * rate;
+            foreach (Unit unit in seated)
+                unit.Progress += seconds * rate;
         }
 
         private void FinishServed()
         {
-            for (int seat = progress.Count - 1; seat >= 0; seat--)
+            for (int seat = seated.Count - 1; seat >= 0; seat--)
             {
-                if (progress[seat] < Done)
+                Unit unit = seated[seat];
+                if (unit.Progress < Done)
                     continue;
 
-                progress.RemoveAt(seat);
+                seated.RemoveAt(seat);
+                unit.Ticket.CompletedSpot = unit.Ticket.Spot;
+                unit.Ticket.State = TicketState.Served;
                 UnitServed?.Invoke();
             }
         }
 
         private void SeatWaiting()
         {
-            while (progress.Count < Seats && arrivals.Count > 0)
+            while (seated.Count < Seats && waiting.Count > 0)
             {
-                double wait = clock - arrivals.Dequeue();
-                progress.Add(0.0);
-                UnitSeated?.Invoke(wait);
+                Unit unit = waiting[0];
+                waiting.RemoveAt(0);
+                unit.Ticket.Seat = FreeSeat();
+                unit.Ticket.State = TicketState.Seated;
+                seated.Add(unit);
+                UnitSeated?.Invoke(clock - unit.ArrivedAt);
             }
+        }
+
+        private int FreeSeat()
+        {
+            int seat = 0;
+            while (seated.Exists(unit => unit.Ticket.Seat == seat))
+                seat++;
+            return seat;
+        }
+
+        private sealed class Unit
+        {
+            public Unit(double arrivedAt, ServiceTicket ticket)
+            {
+                ArrivedAt = arrivedAt;
+                Ticket = ticket;
+            }
+
+            public double ArrivedAt { get; }
+            public ServiceTicket Ticket { get; }
+            public double Progress { get; set; }
         }
     }
 }
