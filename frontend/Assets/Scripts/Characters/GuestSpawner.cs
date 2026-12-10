@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using ResortIsland.Resort;
@@ -11,6 +12,8 @@ namespace ResortIsland.Characters
         [SerializeField] private IslandGenerator island;
         [SerializeField] private Pier pier;
         [SerializeField] private GameObject[] guestPrefabs;
+
+        public event Action<GuestAI, string> GuestSpawned;
 
         public void Spawn(int count)
         {
@@ -39,7 +42,11 @@ namespace ResortIsland.Characters
                 if (wander != null) wander.enabled = false;
                 GuestAI ai = guest.GetComponent<GuestAI>();
                 if (ai == null) ai = guest.AddComponent<GuestAI>();
-                ai.Initialize(resort, pier, i < demand.Count ? demand[i] : null);
+                string primaryNeedId = i < demand.Count ? demand[i] : null;
+                ai.Initialize(resort, pier, primaryNeedId);
+                if (!string.IsNullOrEmpty(primaryNeedId))
+                    ai.WaitForPrimaryWaveService();
+                GuestSpawned?.Invoke(ai, ai.PrimaryNeedId);
             }
         }
 

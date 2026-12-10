@@ -36,6 +36,12 @@ namespace ResortIsland.Waves
 
         public void Arrive(string needId)
         {
+            Arrive(needId, null);
+        }
+
+        /// <summary>Arrives a guest unit and returns the building service that owns its queue state.</summary>
+        public BuildingService Arrive(string needId, object identity)
+        {
             if (needId == null || !byNeed.TryGetValue(needId, out List<BuildingService> list) || list.Count == 0)
                 throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
 
@@ -45,14 +51,39 @@ namespace ResortIsland.Waves
                 if (building.Waiting < best.Waiting ||
                     (building.Waiting == best.Waiting && building.Seats - building.Seated > best.Seats - best.Seated))
                     best = building;
-            best.Arrive();
-            UnitArrived?.Invoke(needId);
+            return ArriveAt(best, identity);
+        }
+
+        /// <summary>Arrives a unit at a specific placed building and publishes normal queue change events.</summary>
+        public BuildingService ArriveAt(BuildingService building, object identity)
+        {
+            if (building == null || !byNeed.TryGetValue(building.NeedId, out List<BuildingService> list) ||
+                !list.Any(candidate => ReferenceEquals(candidate, building)))
+                throw new ArgumentException("The service does not belong to these wave buildings.", nameof(building));
+
+            building.Arrive(identity);
+            UnitArrived?.Invoke(building.NeedId);
+            return building;
         }
 
         public int WaitingFor(string needId)
             => needId != null && byNeed.TryGetValue(needId, out List<BuildingService> list) ? list.Sum(building => building.Waiting) : 0;
 
         public bool Serves(string needId) => CountFor(needId) > 0;
+
+        public BuildingService ServiceFor(string needId, int index = 0) => Building(needId, index);
+
+        public void Cancel(object identity)
+        {
+            foreach (BuildingService building in Queues)
+                building.Cancel(identity);
+        }
+
+        public void Forget(object identity)
+        {
+            foreach (BuildingService building in Queues)
+                building.Forget(identity);
+        }
 
         /// Seats of the index-th building that serves the need.
         public int SeatsOf(string needId, int index = 0) => Building(needId, index).Seats;

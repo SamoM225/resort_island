@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using ResortIsland.Config;
 using ResortIsland.Resort;
+using ResortIsland.Waves;
 
 namespace ResortIsland.Characters
 {
@@ -45,9 +46,14 @@ namespace ResortIsland.Characters
         private float timer;
         private bool initialized;
         private GuestState state = GuestState.Arriving;
+        private WaveBuildings waveBuildings;
+        private readonly List<GuestServiceCycle> serviceCycles = new List<GuestServiceCycle>();
+        private GuestServiceCycle activeServiceCycle;
+        private bool awaitingPrimaryWaveService;
 
         public GuestState State => state;
         public IReadOnlyList<string> RemainingNeeds => needs.Remaining;
+        public string PrimaryNeedId { get; private set; }
 
         public void Initialize(ResortManager resortManager, Pier arrivalPier, string primaryNeedId)
         {
@@ -93,6 +99,8 @@ namespace ResortIsland.Characters
             }
 
             state = GuestState.Arriving;
+            PrimaryNeedId = !string.IsNullOrEmpty(primaryNeedId) ? primaryNeedId :
+                (needs.Remaining.Count > 0 ? needs.Remaining[0] : null);
             initialized = resort != null;
             if (initialized)
             {
@@ -105,9 +113,58 @@ namespace ResortIsland.Characters
             }
         }
 
+        public void WaitForPrimaryWaveService()
+        {
+            awaitingPrimaryWaveService = true;
+        }
+
+        public void BindWaveService(WaveBuildings buildings, BuildingService service, object identity, PlacedBuilding building)
+        {
+            if (service == null)
+            {
+                ForgetServiceCycles();
+                waveBuildings = null;
+                activeServiceCycle = null;
+                awaitingPrimaryWaveService = false;
+                GuestServiceFeedback existingFeedback = GetComponent<GuestServiceFeedback>();
+                if (existingFeedback != null) existingFeedback.Bind(this, null, null);
+                return;
+            }
+
+            waveBuildings = buildings;
+            activeServiceCycle = new GuestServiceCycle(service, identity ?? this, building);
+            serviceCycles.Add(activeServiceCycle);
+            awaitingPrimaryWaveService = false;
+            GuestServiceFeedback feedback = GetComponent<GuestServiceFeedback>();
+            if (feedback == null) feedback = gameObject.AddComponent<GuestServiceFeedback>();
+            if (feedback != null)
+                feedback.Bind(this, service, activeServiceCycle.Identity);
+        }
+
+        private void OnDestroy()
+        {
+            ForgetServiceCycles();
+        }
+
+        private void ForgetServiceCycles()
+        {
+            if (waveBuildings != null)
+                foreach (GuestServiceCycle cycle in serviceCycles)
+                    waveBuildings.Forget(cycle.Identity);
+            serviceCycles.Clear();
+            activeServiceCycle = null;
+        }
+
         private void Update()
         {
             if (!initialized || resort == null || !resort.IsReady) return;
+            if (awaitingPrimaryWaveService) return;
+
+            if (activeServiceCycle != null && activeServiceCycle.Service.IsServed(activeServiceCycle.Identity))
+            {
+                CompleteService();
+                return;
+            }
 
             switch (State)
             {
@@ -127,7 +184,8 @@ namespace ResortIsland.Characters
                     if (Time.time >= timer) TryOccupyTarget();
                     break;
                 case GuestState.ReceivingService:
-                    if (Time.time >= timer) CompleteService();
+                    if (activeServiceCycle == null && Time.time >= timer)
+                        CompleteService();
                     break;
                 case GuestState.CheckingRemainingNeeds:
                     ChangeState(needs.IsEmpty ? GuestState.MovingToExit : GuestState.SelectingBuilding);
@@ -175,6 +233,9 @@ namespace ResortIsland.Characters
                     continue;
                 if (building.Config.ServedNeed.Id != needId)
                     continue;
+                if (activeServiceCycle != null && activeServiceCycle.Building != null &&
+                    building != activeServiceCycle.Building)
+                    continue;
 
                 BuildingOccupancy occupancy = building.GetComponent<BuildingOccupancy>();
                 if (occupancy == null)
@@ -182,7 +243,10 @@ namespace ResortIsland.Characters
                     occupancy = building.gameObject.AddComponent<BuildingOccupancy>();
                     occupancy.Init(resort.Tuning.Capacity(1));
                 }
-                if (occupancy.Available <= 0)
+                BuildingServiceLink serviceLink = building.GetComponent<BuildingServiceLink>();
+                bool modelManaged = activeServiceCycle != null ||
+                                    (waveBuildings != null && serviceLink != null && serviceLink.Service != null);
+                if (occupancy.Available <= 0 && !modelManaged)
                     continue;
                 if (!resort.IsUsableEntrance(building.EntranceCell))
                     continue;
@@ -202,6 +266,14 @@ namespace ResortIsland.Characters
                 selectionRetries++;
                 if (selectionRetries >= maxSelectionRetries)
                 {
+                    if (activeServiceCycle != null)
+                    {
+                        selectionRetries = 0;
+                        ChangeState(GuestState.WaitingForService);
+                        timer = Time.time + retrySeconds;
+                        return;
+                    }
+
                     needs.Fulfill(needId);
                     selectionRetries = 0;
                     ChangeState(needs.IsEmpty ? GuestState.MovingToExit : GuestState.SelectingBuilding);
@@ -238,10 +310,36 @@ namespace ResortIsland.Characters
             }
             if (targetOccupancy == null)
                 targetOccupancy = target.GetComponent<BuildingOccupancy>();
+
+            if (activeServiceCycle == null && waveBuildings != null)
+                AttachServiceCycleForTarget();
+
+            if (activeServiceCycle != null)
+            {
+                if (activeServiceCycle.Service.IsServed(activeServiceCycle.Identity))
+                {
+                    CompleteService();
+                    return;
+                }
+
+                if (!activeServiceCycle.Service.TryGetProgress(activeServiceCycle.Identity, out _))
+                {
+                    timer = Time.time + retrySeconds;
+                    ChangeState(GuestState.WaitingForService);
+                    return;
+                }
+
+                timer = float.PositiveInfinity;
+                ChangeState(GuestState.ReceivingService);
+                return;
+            }
+
             if (targetOccupancy != null && targetOccupancy.TryOccupy(this))
             {
-                timer = Time.time + serviceSeconds;
+                timer = activeServiceCycle == null ? Time.time + serviceSeconds : float.PositiveInfinity;
                 ChangeState(GuestState.ReceivingService);
+                if (activeServiceCycle != null && activeServiceCycle.Service.IsServed(activeServiceCycle.Identity))
+                    CompleteService();
             }
             else
             {
@@ -252,13 +350,35 @@ namespace ResortIsland.Characters
 
         private void CompleteService()
         {
+            bool waveServed = activeServiceCycle != null;
+            if (waveServed)
+            {
+                GuestServiceFeedback feedback = GetComponent<GuestServiceFeedback>();
+                if (feedback != null) feedback.ShowCompletion();
+            }
             if (targetOccupancy != null)
                 targetOccupancy.Release(this);
             if (needs.Remaining.Count > 0)
                 needs.Fulfill(needs.Remaining[0]);
+            activeServiceCycle = null;
             target = null;
             targetOccupancy = null;
             ChangeState(GuestState.CheckingRemainingNeeds);
+        }
+
+        private void AttachServiceCycleForTarget()
+        {
+            BuildingServiceLink link = target != null ? target.GetComponent<BuildingServiceLink>() : null;
+            if (link == null || link.Service == null) return;
+
+            object identity = new object();
+            BuildingService service = link.Arrive(identity);
+            if (service == null) return;
+            activeServiceCycle = new GuestServiceCycle(service, identity, target);
+            serviceCycles.Add(activeServiceCycle);
+            GuestServiceFeedback feedback = GetComponent<GuestServiceFeedback>();
+            if (feedback == null) feedback = gameObject.AddComponent<GuestServiceFeedback>();
+            feedback.Bind(this, activeServiceCycle.Service, activeServiceCycle.Identity);
         }
 
         private void WalkToBuilding()
@@ -351,6 +471,20 @@ namespace ResortIsland.Characters
             bool Walkable(Vector3Int c) => c == cell || OnPath(c) || resort.IsFree(c);
             return PathFinder.TryFind(new[] { cell }, Walkable, c => c == goal, route,
                 OnPath, OffPathCost, OnPathCost, TurnCost) && route.Count > 1;
+        }
+
+        private sealed class GuestServiceCycle
+        {
+            public GuestServiceCycle(BuildingService service, object identity, PlacedBuilding building)
+            {
+                Service = service;
+                Identity = identity;
+                Building = building;
+            }
+
+            public BuildingService Service { get; }
+            public object Identity { get; }
+            public PlacedBuilding Building { get; }
         }
     }
 }
