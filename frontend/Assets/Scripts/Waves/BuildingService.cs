@@ -48,7 +48,12 @@ namespace ResortIsland.Waves
 
         public ServiceTicket Arrive()
         {
-            var unit = new Unit(clock, new ServiceTicket(this));
+            return Arrive(null);
+        }
+
+        public ServiceTicket Arrive(object identity)
+        {
+            var unit = new Unit(clock, new ServiceTicket(this, identity));
             waiting.Add(unit);
             SeatWaiting();
             return unit.Ticket;
@@ -83,6 +88,87 @@ namespace ResortIsland.Waves
             return -1;
         }
 
+        internal float ProgressOf(ServiceTicket ticket)
+        {
+            foreach (Unit unit in seated)
+                if (unit.Ticket == ticket)
+                    return (float)Math.Min(1.0, unit.Progress);
+            return ticket.State == TicketState.Served ? 1f : 0f;
+        }
+
+        internal double WaitSecondsOf(ServiceTicket ticket)
+        {
+            foreach (Unit unit in waiting)
+                if (unit.Ticket == ticket)
+                    return clock - unit.ArrivedAt;
+            return 0.0;
+        }
+
+        public bool TryGetProgress(object identity, out double value)
+        {
+            foreach (Unit unit in seated)
+            {
+                if (Matches(unit.Ticket, identity))
+                {
+                    value = Math.Min(1.0, unit.Progress);
+                    return true;
+                }
+            }
+
+            value = 0.0;
+            return false;
+        }
+
+        public bool IsServed(object identity)
+            => identity != null && seated.All(unit => !Matches(unit.Ticket, identity)) &&
+               waiting.All(unit => !Matches(unit.Ticket, identity)) &&
+               served.Contains(identity);
+
+        public bool TryGetWaitSeconds(object identity, out double seconds)
+        {
+            foreach (Unit unit in waiting)
+            {
+                if (Matches(unit.Ticket, identity))
+                {
+                    seconds = clock - unit.ArrivedAt;
+                    return true;
+                }
+            }
+
+            seconds = 0.0;
+            return false;
+        }
+
+        public void Cancel(object identity)
+        {
+            if (identity == null) return;
+            served.Remove(identity);
+            seated.RemoveAll(unit => Matches(unit.Ticket, identity));
+            waiting.RemoveAll(unit => Matches(unit.Ticket, identity));
+            SeatWaiting();
+        }
+
+        public void Forget(object identity)
+        {
+            if (identity == null) return;
+            served.RemoveAll(value => ReferenceEquals(value, identity) ||
+                                      value is ServiceTicket servedTicket &&
+                                      (ReferenceEquals(servedTicket, identity) ||
+                                       ReferenceEquals(servedTicket.Identity, identity)));
+            foreach (Unit unit in seated)
+                if (Matches(unit.Ticket, identity))
+                    unit.Ticket.ClearIdentity();
+            foreach (Unit unit in waiting)
+                if (Matches(unit.Ticket, identity))
+                    unit.Ticket.ClearIdentity();
+        }
+
+        private readonly List<object> served = new List<object>();
+
+        private static bool Matches(ServiceTicket ticket, object identity)
+            => ticket != null && (ReferenceEquals(ticket, identity) ||
+                                  ReferenceEquals(ticket.Identity, identity));
+
         private void Advance(double seconds, double rate)
         {
             clock += seconds;
@@ -101,6 +187,9 @@ namespace ResortIsland.Waves
                 seated.RemoveAt(seat);
                 unit.Ticket.CompletedSpot = unit.Ticket.Spot;
                 unit.Ticket.State = TicketState.Served;
+                served.Add(unit.Ticket);
+                if (unit.Ticket.Identity != null)
+                    served.Add(unit.Ticket.Identity);
                 UnitServed?.Invoke();
             }
         }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using ResortIsland.Resort;
@@ -14,6 +15,8 @@ namespace ResortIsland.Characters
 
         private readonly Dictionary<PlacedBuilding, GuestQueueLayout> queueLayouts = new Dictionary<PlacedBuilding, GuestQueueLayout>();
         private int nextPrefab;
+
+        public event Action<GuestAI> GuestSpawned;
 
         public void Spawn(WaveArrivalUnit unit, ServiceTicket ticket)
         {
@@ -47,6 +50,7 @@ namespace ResortIsland.Characters
             GuestAI ai = guest.GetComponent<GuestAI>();
             if (ai == null) ai = guest.AddComponent<GuestAI>();
             ai.Initialize(resort, pier, unit.NeedId, ticket, target, QueueLayoutFor(target, landing));
+            GuestSpawned?.Invoke(ai);
         }
 
         private PlacedBuilding FindTarget(string needId, int buildingIndex)

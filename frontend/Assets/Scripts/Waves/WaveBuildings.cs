@@ -40,16 +40,30 @@ namespace ResortIsland.Waves
                 throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
 
             // the shortest queue, then the most free seats; the first building on a tie
-            int best = 0;
-            for (int index = 1; index < list.Count; index++)
-                if (list[index].Waiting < list[best].Waiting ||
-                    (list[index].Waiting == list[best].Waiting &&
-                     list[index].Seats - list[index].Seated > list[best].Seats - list[best].Seated))
-                    best = index;
-            ServiceTicket ticket = list[best].Arrive();
-            ticket.BuildingIndex = best;
-            UnitArrived?.Invoke(needId);
-            return ticket;
+            int bestIndex = BestBuildingIndex(list);
+            return ArriveAt(needId, list, bestIndex, null);
+        }
+
+        /// Creates a unit tracked by a caller-provided identity and returns the owning service.
+        public BuildingService Arrive(string needId, object identity)
+        {
+            if (needId == null || !byNeed.TryGetValue(needId, out List<BuildingService> list) || list.Count == 0)
+                throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
+            int bestIndex = BestBuildingIndex(list);
+            ArriveAt(needId, list, bestIndex, identity);
+            return list[bestIndex];
+        }
+
+        public BuildingService ArriveAt(BuildingService building, object identity)
+        {
+            if (building == null || !byNeed.TryGetValue(building.NeedId, out List<BuildingService> list))
+                throw new ArgumentException("The service does not belong to these wave buildings.", nameof(building));
+
+            int index = list.FindIndex(candidate => ReferenceEquals(candidate, building));
+            if (index < 0)
+                throw new ArgumentException("The service does not belong to these wave buildings.", nameof(building));
+            ArriveAt(building.NeedId, list, index, identity);
+            return building;
         }
 
         public int WaitingFor(string needId)
@@ -82,6 +96,25 @@ namespace ResortIsland.Waves
                 throw new ArgumentException($"Need \"{needId}\" has no building number {index}.", nameof(needId));
 
             return list[index];
+        }
+
+        private int BestBuildingIndex(List<BuildingService> list)
+        {
+            int best = 0;
+            for (int index = 1; index < list.Count; index++)
+                if (list[index].Waiting < list[best].Waiting ||
+                    (list[index].Waiting == list[best].Waiting &&
+                     list[index].Seats - list[index].Seated > list[best].Seats - list[best].Seated))
+                    best = index;
+            return best;
+        }
+
+        private ServiceTicket ArriveAt(string needId, List<BuildingService> list, int index, object identity)
+        {
+            ServiceTicket ticket = list[index].Arrive(identity);
+            ticket.BuildingIndex = index;
+            UnitArrived?.Invoke(needId);
+            return ticket;
         }
 
         public void Tick(double seconds)

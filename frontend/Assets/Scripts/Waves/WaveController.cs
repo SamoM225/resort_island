@@ -22,6 +22,7 @@ namespace ResortIsland.Waves
 
         private readonly GameStateMachine stateMachine = new GameStateMachine();
         private readonly Dictionary<string, int> buildingIndexByNeed = new Dictionary<string, int>();
+        private readonly HashSet<GuestAI> trackedGuests = new HashSet<GuestAI>();
         private StartWavePresenter startWavePresenter;
         private WaveForecastPresenter waveForecastPresenter;
         private WaveCompletionTracker waveCompletionTracker;
@@ -99,6 +100,15 @@ namespace ResortIsland.Waves
                     ? BuildingSeats.For(configs.Buildings, building.Level)
                     : 0;
                 Buildings.SetBuildingState(needId, index, seats, resort.HasWorkerAtBuilding(building));
+
+                BuildingQueueIndicator indicator = building.GetComponent<BuildingQueueIndicator>();
+                if (indicator == null) indicator = building.gameObject.AddComponent<BuildingQueueIndicator>();
+                BuildingService service = index < Buildings.CountFor(needId)
+                    ? Buildings.ServiceFor(needId, index)
+                    : null;
+                bool visible = stateMachine.Current == GameState.WaveActive ||
+                               stateMachine.Current == GameState.WaveResolving;
+                indicator.Bind(service, visible);
             }
         }
 
@@ -109,6 +119,7 @@ namespace ResortIsland.Waves
             waveCompletionTracker?.Dispose();
             guestArrivalPresenter?.Dispose();
             waveGuests?.Dispose();
+            if (guestSpawner != null) guestSpawner.GuestSpawned -= OnGuestSpawned;
             Arrivals?.Dispose();
             waveWaits?.Dispose();
             waveScoreReport?.Dispose();
@@ -121,6 +132,13 @@ namespace ResortIsland.Waves
             stateMachine.Changed -= OnStateChanged;
             if (resort != null)
             {
+                foreach (PlacedBuilding building in resort.Buildings)
+                {
+                    BuildingQueueIndicator indicator = building != null
+                        ? building.GetComponent<BuildingQueueIndicator>()
+                        : null;
+                    if (indicator != null) indicator.Bind(null, false);
+                }
                 resort.SitesChanged -= RefreshPlan;
                 resort.SitesChanged -= UnlockNeeds;
             }
@@ -198,6 +216,7 @@ namespace ResortIsland.Waves
             switch (current)
             {
                 case GameState.WaveIncoming:
+                    trackedGuests.Clear();
                     SyncBuildings();
                     break;
                 case GameState.WaveActive:
@@ -205,6 +224,7 @@ namespace ResortIsland.Waves
                     if (plan != null) resort.RecordPlayedNeeds(plan.Needs.Select(need => need.NeedId));
                     break;
                 case GameState.WaveComplete:
+                    trackedGuests.Clear();
                     resort.RecordWaveCompleted(stateMachine.NextWave);
                     break;
             }
@@ -217,6 +237,12 @@ namespace ResortIsland.Waves
                 Buildings.SetCount(needId, resort.CountServing(needId));
             BuildingQueues.Clear();
             BuildingQueues.AddRange(Buildings.Queues);
+        }
+
+        private void OnGuestSpawned(GuestAI guest)
+        {
+            if (guest != null)
+                trackedGuests.Add(guest);
         }
 
         private IEnumerable<string> ActiveNeeds()
@@ -314,6 +340,7 @@ namespace ResortIsland.Waves
             }
             else if (Arrivals != null && Buildings != null)
             {
+                guestSpawner.GuestSpawned += OnGuestSpawned;
                 waveGuests = new WaveGuests(Arrivals, Buildings, guestSpawner,
                     message => Debug.LogWarning("[WaveController] " + message));
             }
@@ -345,7 +372,8 @@ namespace ResortIsland.Waves
             waveWaits = new WaveWaits(stateMachine, WaveRating.From(configs), Buildings);
             IBackendClient client = new UnityBackendClient();
             waveScoreReport = new WaveScoreReport(stateMachine, waveWaits, new WaveResultReporter(client, new AnonymousPlayerAuth(client, new PlayerPrefsTokenStore())));
-            waveDrain = new WaveDrain(stateMachine, stateMachine, Arrivals, () => BuildingQueues);
+            waveDrain = new WaveDrain(stateMachine, stateMachine, Arrivals, () => BuildingQueues,
+                () => trackedGuests.All(guest => guest == null || guest.State == GuestState.Leaving));
         }
     }
 }

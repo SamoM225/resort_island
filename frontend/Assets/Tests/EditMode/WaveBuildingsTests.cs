@@ -50,6 +50,58 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void GuestArrival_ReturnsTheBuildingServiceThatTracksItsProgress()
+        {
+            BuildingService first = OneSeat("drinks");
+            BuildingService second = OneSeat("drinks");
+            WaveBuildings buildings = new WaveBuildings(new[] { first, second });
+            object guest = new object();
+
+            BuildingService assigned = buildings.Arrive("drinks", guest);
+            buildings.Tick(6.0);
+
+            Assert.AreSame(first, assigned);
+            Assert.IsTrue(first.TryGetProgress(guest, out double progress));
+            Assert.AreEqual(0.5, progress, 1e-6);
+            Assert.IsFalse(second.TryGetProgress(guest, out _));
+        }
+
+        [Test]
+        public void ArrivalAtBuilding_PublishesExistingNeedQueueEvents()
+        {
+            BuildingService first = OneSeat("drinks");
+            BuildingService second = OneSeat("drinks");
+            WaveBuildings buildings = new WaveBuildings(new[] { first, second });
+            int arrived = 0;
+            buildings.UnitArrived += needId => { if (needId == "drinks") arrived++; };
+            object guest = new object();
+
+            buildings.ArriveAt(second, guest);
+
+            Assert.AreEqual(1, arrived);
+            Assert.IsTrue(second.TryGetProgress(guest, out _));
+            Assert.IsFalse(first.TryGetProgress(guest, out _));
+        }
+
+        [Test]
+        public void QueueVisualState_UsesPerBuildingCapacityAndWaiterCount()
+        {
+            BuildingQueueVisualState state = new BuildingQueueVisualState(seated: 2, capacity: 5, waiting: 3);
+
+            Assert.AreEqual("2/5", state.SeatsLabel);
+            Assert.AreEqual("Queue 3", state.QueueLabel);
+            Assert.AreEqual("3/3", new BuildingQueueVisualState(4, 3, 0).SeatsLabel);
+            Assert.AreEqual("0/0", new BuildingQueueVisualState(-1, 0, -2).SeatsLabel);
+            Assert.IsFalse(GuestServiceVisualState.ShowWaitingBubble(10.0, actuallyWaiting: true));
+            Assert.IsTrue(GuestServiceVisualState.ShowWaitingBubble(10.01, actuallyWaiting: true));
+            Assert.IsFalse(GuestServiceVisualState.ShowWaitingBubble(10.01, actuallyWaiting: false));
+            Assert.IsTrue(GuestServiceVisualState.ShowProgressRing(receivingService: true, hasProgress: true));
+            Assert.IsFalse(GuestServiceVisualState.ShowProgressRing(receivingService: false, hasProgress: true));
+            Assert.AreEqual(0.65f, GuestServiceVisualState.ProgressFill(0.65), 1e-6f);
+            Assert.AreEqual(1f, GuestServiceVisualState.ProgressFill(1.5), 1e-6f);
+        }
+
+        [Test]
         public void SeatedUnit_TellsItsNeedAndWait()
         {
             WaveBuildings buildings = Watch(new WaveBuildings(new[] { OneSeat("drinks") }));

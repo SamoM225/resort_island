@@ -343,6 +343,8 @@ namespace ResortIsland.Resort
             placed.Init(config);
             placed.SetRotation(rotation);
             placed.SiteId = siteId;
+            if (placed.GetComponent<WorkerBuildingOccupancy>() == null)
+                placed.gameObject.AddComponent<WorkerBuildingOccupancy>();
             Register(placed, origin);
             buildings.Add(placed);
             if (siteId != null) bySite[siteId] = placed;
@@ -1005,6 +1007,7 @@ namespace ResortIsland.Resort
                     ai.Assign(null, Vector3Int.zero);
                     continue;
                 }
+                ai.Assign(ai.AssignedBuilding, ai.AssignedSlot);
                 assigned.Add(ai.AssignedBuilding);
             }
 
@@ -1034,6 +1037,8 @@ namespace ResortIsland.Resort
         public bool HasWorkerAtBuilding(PlacedBuilding building)
         {
             if (building == null) return false;
+            WorkerBuildingOccupancy occupancy = building.GetComponent<WorkerBuildingOccupancy>();
+            if (occupancy != null && occupancy.IsOccupied) return true;
             foreach (GameObject workerObject in workers)
             {
                 if (workerObject == null) continue;
@@ -1047,7 +1052,8 @@ namespace ResortIsland.Resort
         /// A tap on a free building moves the currently selected worker there.
         public bool ReassignSelectedWorker(PlacedBuilding target)
         {
-            if (target == null || !buildings.Contains(target) || SelectedWorker == null)
+            if (target == null || !buildings.Contains(target) || SelectedWorker == null ||
+                SelectedWorker.IsOnBreak)
                 return false;
             foreach (GameObject workerObject in workers)
             {
@@ -1058,7 +1064,8 @@ namespace ResortIsland.Resort
             }
 
             WorkerAI selectedWorker = SelectedWorker;
-            selectedWorker.Assign(target, FindWorkerSlot(target, selectedWorker));
+            if (!selectedWorker.Assign(target, FindWorkerSlot(target, selectedWorker)))
+                return false;
             selectedWorker.SetSelected(false);
             SelectedWorker = null;
             Moved?.Invoke(target.Config != null && target.Config.ServedNeed != null ? target.Config.ServedNeed.Id : null);

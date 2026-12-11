@@ -120,6 +120,28 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void TicketTracksItsOwnWaitAndConfiguredServiceProgress()
+        {
+            var service = new BuildingService("drinks", 1, rules) { Staffed = true };
+            ServiceTicket seated = service.Arrive();
+            ServiceTicket waiting = service.Arrive();
+
+            service.Tick(rules.ServiceTime / 2.0);
+
+            Assert.AreEqual(TicketState.Seated, seated.State);
+            Assert.AreEqual(0.5f, seated.Progress, Tolerance);
+            Assert.AreEqual(TicketState.Waiting, waiting.State);
+            Assert.AreEqual(rules.ServiceTime / 2.0, waiting.WaitSeconds, Tolerance);
+
+            service.Tick(rules.ServiceTime / 2.0);
+
+            Assert.IsTrue(seated.IsServed);
+            Assert.AreEqual(1f, seated.Progress);
+            Assert.AreEqual(TicketState.Seated, waiting.State);
+            Assert.AreEqual(0f, waiting.Progress);
+        }
+
+        [Test]
         public void StaffedBuilding_ServesAGuestInServiceTime()
         {
             BuildingService service = Building(staffed: true);

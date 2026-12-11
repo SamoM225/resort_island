@@ -133,9 +133,10 @@ namespace ResortIsland.Resort
             bool onBuilding = resort.TryGetBuilding(cell, out var building);
             if (onBuilding && resort.SelectedWorker != null)
             {
-                bool occupied = resort.HasWorkerAtBuilding(building);
-                ShowPreview(building.Cell, building.Footprint, _ => !occupied, occupied ? InvalidCell : SelectedCell);
-                ShowEntrance(building.EntranceCell, !occupied);
+                bool unavailable = resort.HasWorkerAtBuilding(building) || resort.SelectedWorker.IsOnBreak;
+                ShowPreview(building.Cell, building.Footprint, _ => !unavailable,
+                    unavailable ? InvalidCell : SelectedCell);
+                ShowEntrance(building.EntranceCell, !unavailable);
             }
 
             // a tap (press and release without dragging the view)

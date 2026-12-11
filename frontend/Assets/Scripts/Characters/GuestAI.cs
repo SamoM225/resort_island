@@ -88,11 +88,16 @@ namespace ResortIsland.Characters
             ActiveGuests.Add(this);
             view.SetState(CharacterState.Rest);
             timer = Time.time + 0.25f;
+            GuestServiceFeedback feedback = GetComponent<GuestServiceFeedback>();
+            if (feedback == null) feedback = gameObject.AddComponent<GuestServiceFeedback>();
+            feedback.Bind(this, ticket);
         }
 
         private void OnDestroy()
         {
             ActiveGuests.Remove(this);
+            ticket?.Forget();
+            ticket?.Forget();
         }
 
         private void Update()
@@ -259,6 +264,8 @@ namespace ResortIsland.Characters
             {
                 needs.Fulfill(ticket.NeedId);
                 serviceCompleted = true;
+                GuestServiceFeedback feedback = GetComponent<GuestServiceFeedback>();
+                if (feedback != null) feedback.ShowCompletion();
             }
             route.Clear();
             routeIndex = 0;
