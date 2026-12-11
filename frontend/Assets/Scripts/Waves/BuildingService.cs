@@ -9,9 +9,8 @@ namespace ResortIsland.Waves
         private const double Done = 1.0 - 1e-9;
 
         private readonly ServiceRules rules;
-        private readonly List<ServiceUnit> seated = new List<ServiceUnit>();
-        private readonly Queue<Arrival> arrivals = new Queue<Arrival>();
-        private readonly List<object> served = new List<object>();
+        private readonly List<Unit> seated = new List<Unit>();
+        private readonly List<Unit> waiting = new List<Unit>();
         private double clock;
 
         public BuildingService(string needId, int seats, ServiceRules rules)
@@ -32,8 +31,8 @@ namespace ResortIsland.Waves
         public string NeedId { get; }
         public int Seats { get; private set; }
         public int Seated => seated.Count;
-        public int Waiting => arrivals.Count;
-        public bool IsClear => seated.Count == 0 && arrivals.Count == 0;
+        public int Waiting => waiting.Count;
+        public bool IsClear => seated.Count == 0 && waiting.Count == 0;
         public bool Staffed { get; set; }
 
         /// The building was upgraded (only between waves, the queue is empty then). Guests already
@@ -47,16 +46,17 @@ namespace ResortIsland.Waves
             SeatWaiting();
         }
 
-        public void Arrive()
+        public ServiceTicket Arrive()
         {
-            Arrive(null);
+            return Arrive(null);
         }
 
-        /// <summary>Arrives a unit with an identity that can read its own queue and service state.</summary>
-        public void Arrive(object identity)
+        public ServiceTicket Arrive(object identity)
         {
-            arrivals.Enqueue(new Arrival(identity, clock));
+            var unit = new Unit(clock, new ServiceTicket(this, identity));
+            waiting.Add(unit);
             SeatWaiting();
+            return unit.Ticket;
         }
 
         public void Tick(double seconds)
@@ -80,130 +80,152 @@ namespace ResortIsland.Waves
             Advance(seconds, rate);
         }
 
-        private void Advance(double seconds, double rate)
+        internal int PositionOf(ServiceTicket ticket)
         {
-            clock += seconds;
-            for (int seat = 0; seat < seated.Count; seat++)
-                seated[seat].Progress += seconds * rate;
+            for (int position = 0; position < waiting.Count; position++)
+                if (waiting[position].Ticket == ticket)
+                    return position;
+            return -1;
         }
 
-        private void FinishServed()
+        internal float ProgressOf(ServiceTicket ticket)
         {
-            for (int seat = seated.Count - 1; seat >= 0; seat--)
-            {
-                if (seated[seat].Progress < Done)
-                    continue;
-
-                if (seated[seat].Identity != null)
-                    served.Add(seated[seat].Identity);
-                seated.RemoveAt(seat);
-                UnitServed?.Invoke();
-            }
+            foreach (Unit unit in seated)
+                if (unit.Ticket == ticket)
+                    return (float)Math.Min(1.0, unit.Progress);
+            return ticket.State == TicketState.Served ? 1f : 0f;
         }
 
-        private void SeatWaiting()
+        internal double WaitSecondsOf(ServiceTicket ticket)
         {
-            while (seated.Count < Seats && arrivals.Count > 0)
-            {
-                Arrival arrival = arrivals.Dequeue();
-                double wait = clock - arrival.At;
-                seated.Add(new ServiceUnit(arrival.Identity));
-                UnitSeated?.Invoke(wait);
-            }
+            foreach (Unit unit in waiting)
+                if (unit.Ticket == ticket)
+                    return clock - unit.ArrivedAt;
+            return 0.0;
         }
 
         public bool TryGetProgress(object identity, out double value)
         {
-            foreach (ServiceUnit unit in seated)
+            foreach (Unit unit in seated)
             {
-                if (ReferenceEquals(unit.Identity, identity))
+                if (Matches(unit.Ticket, identity))
                 {
                     value = Math.Min(1.0, unit.Progress);
                     return true;
                 }
             }
 
-            value = 0;
+            value = 0.0;
             return false;
         }
 
-        /// True after this exact unit has completed service, including after its seat is freed.
         public bool IsServed(object identity)
-            => identity != null && served.Any(unit => ReferenceEquals(unit, identity));
+            => identity != null && seated.All(unit => !Matches(unit.Ticket, identity)) &&
+               waiting.All(unit => !Matches(unit.Ticket, identity)) &&
+               served.Contains(identity);
 
         public bool TryGetWaitSeconds(object identity, out double seconds)
         {
-            foreach (Arrival arrival in arrivals)
+            foreach (Unit unit in waiting)
             {
-                if (ReferenceEquals(arrival.Identity, identity))
+                if (Matches(unit.Ticket, identity))
                 {
-                    seconds = clock - arrival.At;
+                    seconds = clock - unit.ArrivedAt;
                     return true;
                 }
             }
 
-            seconds = 0;
+            seconds = 0.0;
             return false;
         }
 
-        /// Explicitly removes a unit and frees its seat or queue position.
         public void Cancel(object identity)
         {
             if (identity == null) return;
-
-            served.RemoveAll(unit => ReferenceEquals(unit, identity));
-            seated.RemoveAll(unit => ReferenceEquals(unit.Identity, identity));
-            if (arrivals.Count == 0) return;
-
-            var remaining = new Queue<Arrival>();
-            while (arrivals.Count > 0)
-            {
-                Arrival arrival = arrivals.Dequeue();
-                if (!ReferenceEquals(arrival.Identity, identity))
-                    remaining.Enqueue(arrival);
-            }
-            while (remaining.Count > 0)
-                arrivals.Enqueue(remaining.Dequeue());
+            served.Remove(identity);
+            seated.RemoveAll(unit => Matches(unit.Ticket, identity));
+            waiting.RemoveAll(unit => Matches(unit.Ticket, identity));
             SeatWaiting();
         }
 
-        /// Clears a destroyed guest's identity without changing the underlying wave simulation.
         public void Forget(object identity)
         {
             if (identity == null) return;
-
-            served.RemoveAll(unit => ReferenceEquals(unit, identity));
-            foreach (ServiceUnit unit in seated)
-                if (ReferenceEquals(unit.Identity, identity))
-                    unit.Identity = null;
-
-            var remaining = new Queue<Arrival>();
-            while (arrivals.Count > 0)
-            {
-                Arrival arrival = arrivals.Dequeue();
-                remaining.Enqueue(new Arrival(ReferenceEquals(arrival.Identity, identity) ? null : arrival.Identity, arrival.At));
-            }
-            while (remaining.Count > 0)
-                arrivals.Enqueue(remaining.Dequeue());
+            served.RemoveAll(value => ReferenceEquals(value, identity) ||
+                                      value is ServiceTicket servedTicket &&
+                                      (ReferenceEquals(servedTicket, identity) ||
+                                       ReferenceEquals(servedTicket.Identity, identity)));
+            foreach (Unit unit in seated)
+                if (Matches(unit.Ticket, identity))
+                    unit.Ticket.ClearIdentity();
+            foreach (Unit unit in waiting)
+                if (Matches(unit.Ticket, identity))
+                    unit.Ticket.ClearIdentity();
         }
 
-        private sealed class ServiceUnit
+        private readonly List<object> served = new List<object>();
+
+        private static bool Matches(ServiceTicket ticket, object identity)
+            => ticket != null && (ReferenceEquals(ticket, identity) ||
+                                  ReferenceEquals(ticket.Identity, identity));
+
+        private void Advance(double seconds, double rate)
         {
-            public ServiceUnit(object identity) => Identity = identity;
-            public object Identity { get; set; }
+            clock += seconds;
+            foreach (Unit unit in seated)
+                unit.Progress += seconds * rate;
+        }
+
+        private void FinishServed()
+        {
+            for (int seat = seated.Count - 1; seat >= 0; seat--)
+            {
+                Unit unit = seated[seat];
+                if (unit.Progress < Done)
+                    continue;
+
+                seated.RemoveAt(seat);
+                unit.Ticket.CompletedSpot = unit.Ticket.Spot;
+                unit.Ticket.State = TicketState.Served;
+                served.Add(unit.Ticket);
+                if (unit.Ticket.Identity != null)
+                    served.Add(unit.Ticket.Identity);
+                UnitServed?.Invoke();
+            }
+        }
+
+        private void SeatWaiting()
+        {
+            while (seated.Count < Seats && waiting.Count > 0)
+            {
+                Unit unit = waiting[0];
+                waiting.RemoveAt(0);
+                unit.Ticket.Seat = FreeSeat();
+                unit.Ticket.State = TicketState.Seated;
+                seated.Add(unit);
+                UnitSeated?.Invoke(clock - unit.ArrivedAt);
+            }
+        }
+
+        private int FreeSeat()
+        {
+            int seat = 0;
+            while (seated.Exists(unit => unit.Ticket.Seat == seat))
+                seat++;
+            return seat;
+        }
+
+        private sealed class Unit
+        {
+            public Unit(double arrivedAt, ServiceTicket ticket)
+            {
+                ArrivedAt = arrivedAt;
+                Ticket = ticket;
+            }
+
+            public double ArrivedAt { get; }
+            public ServiceTicket Ticket { get; }
             public double Progress { get; set; }
-        }
-
-        private readonly struct Arrival
-        {
-            public Arrival(object identity, double at)
-            {
-                Identity = identity;
-                At = at;
-            }
-
-            public object Identity { get; }
-            public double At { get; }
         }
     }
 }

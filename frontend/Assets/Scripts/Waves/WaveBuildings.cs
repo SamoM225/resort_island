@@ -34,35 +34,35 @@ namespace ResortIsland.Waves
 
         public int CountFor(string needId) => needId != null && byNeed.TryGetValue(needId, out var list) ? list.Count : 0;
 
-        public void Arrive(string needId)
-        {
-            Arrive(needId, null);
-        }
-
-        /// <summary>Arrives a guest unit and returns the building service that owns its queue state.</summary>
-        public BuildingService Arrive(string needId, object identity)
+        public ServiceTicket Arrive(string needId)
         {
             if (needId == null || !byNeed.TryGetValue(needId, out List<BuildingService> list) || list.Count == 0)
                 throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
 
             // the shortest queue, then the most free seats; the first building on a tie
-            BuildingService best = list[0];
-            foreach (BuildingService building in list)
-                if (building.Waiting < best.Waiting ||
-                    (building.Waiting == best.Waiting && building.Seats - building.Seated > best.Seats - best.Seated))
-                    best = building;
-            return ArriveAt(best, identity);
+            int bestIndex = BestBuildingIndex(list);
+            return ArriveAt(needId, list, bestIndex, null);
         }
 
-        /// <summary>Arrives a unit at a specific placed building and publishes normal queue change events.</summary>
+        /// Creates a unit tracked by a caller-provided identity and returns the owning service.
+        public BuildingService Arrive(string needId, object identity)
+        {
+            if (needId == null || !byNeed.TryGetValue(needId, out List<BuildingService> list) || list.Count == 0)
+                throw new ArgumentException($"No building serves need \"{needId}\".", nameof(needId));
+            int bestIndex = BestBuildingIndex(list);
+            ArriveAt(needId, list, bestIndex, identity);
+            return list[bestIndex];
+        }
+
         public BuildingService ArriveAt(BuildingService building, object identity)
         {
-            if (building == null || !byNeed.TryGetValue(building.NeedId, out List<BuildingService> list) ||
-                !list.Any(candidate => ReferenceEquals(candidate, building)))
+            if (building == null || !byNeed.TryGetValue(building.NeedId, out List<BuildingService> list))
                 throw new ArgumentException("The service does not belong to these wave buildings.", nameof(building));
 
-            building.Arrive(identity);
-            UnitArrived?.Invoke(building.NeedId);
+            int index = list.FindIndex(candidate => ReferenceEquals(candidate, building));
+            if (index < 0)
+                throw new ArgumentException("The service does not belong to these wave buildings.", nameof(building));
+            ArriveAt(building.NeedId, list, index, identity);
             return building;
         }
 
@@ -70,20 +70,6 @@ namespace ResortIsland.Waves
             => needId != null && byNeed.TryGetValue(needId, out List<BuildingService> list) ? list.Sum(building => building.Waiting) : 0;
 
         public bool Serves(string needId) => CountFor(needId) > 0;
-
-        public BuildingService ServiceFor(string needId, int index = 0) => Building(needId, index);
-
-        public void Cancel(object identity)
-        {
-            foreach (BuildingService building in Queues)
-                building.Cancel(identity);
-        }
-
-        public void Forget(object identity)
-        {
-            foreach (BuildingService building in Queues)
-                building.Forget(identity);
-        }
 
         /// Seats of the index-th building that serves the need.
         public int SeatsOf(string needId, int index = 0) => Building(needId, index).Seats;
@@ -110,6 +96,25 @@ namespace ResortIsland.Waves
                 throw new ArgumentException($"Need \"{needId}\" has no building number {index}.", nameof(needId));
 
             return list[index];
+        }
+
+        private int BestBuildingIndex(List<BuildingService> list)
+        {
+            int best = 0;
+            for (int index = 1; index < list.Count; index++)
+                if (list[index].Waiting < list[best].Waiting ||
+                    (list[index].Waiting == list[best].Waiting &&
+                     list[index].Seats - list[index].Seated > list[best].Seats - list[best].Seated))
+                    best = index;
+            return best;
+        }
+
+        private ServiceTicket ArriveAt(string needId, List<BuildingService> list, int index, object identity)
+        {
+            ServiceTicket ticket = list[index].Arrive(identity);
+            ticket.BuildingIndex = index;
+            UnitArrived?.Invoke(needId);
+            return ticket;
         }
 
         public void Tick(double seconds)

@@ -8,7 +8,7 @@ namespace ResortIsland.Waves
     {
         private const double Tolerance = 1e-9;
 
-        private readonly List<(double At, string NeedId)> schedule;
+        private readonly List<(double At, WaveArrivalUnit Unit)> schedule;
         private double clock;
         private int next;
 
@@ -23,7 +23,7 @@ namespace ResortIsland.Waves
             schedule = Schedule(plan, duration);
         }
 
-        public event Action<string> UnitArrived;
+        public event Action<WaveArrivalUnit> UnitArrived;
 
         public double Duration { get; }
         public int Total => schedule.Count;
@@ -40,22 +40,27 @@ namespace ResortIsland.Waves
             clock += seconds;
             while (next < schedule.Count && schedule[next].At <= clock + Tolerance)
             {
-                string needId = schedule[next].NeedId;
+                WaveArrivalUnit unit = schedule[next].Unit;
                 next++;
-                UnitArrived?.Invoke(needId);
+                UnitArrived?.Invoke(unit);
             }
         }
 
-        private static List<(double At, string NeedId)> Schedule(WavePlan plan, double duration)
+        private static List<(double At, WaveArrivalUnit Unit)> Schedule(WavePlan plan, double duration)
         {
-            var arrivals = new List<(double At, string NeedId)>();
+            var arrivals = new List<(double At, WaveArrivalUnit Unit)>();
             if (plan.Needs == null)
                 return arrivals;
 
+            int unitIndex = 0;
             foreach (NeedDemand need in plan.Needs)
             {
+                if (need == null || string.IsNullOrEmpty(need.NeedId) || need.Units <= 0)
+                    continue;
+
                 for (int unit = 1; unit <= need.Units; unit++)
-                    arrivals.Add((duration * unit / need.Units, need.NeedId));
+                    arrivals.Add((duration * unit / need.Units,
+                        new WaveArrivalUnit(plan.Wave, unitIndex++, need.NeedId)));
             }
 
             return arrivals.OrderBy(arrival => arrival.At).ToList();

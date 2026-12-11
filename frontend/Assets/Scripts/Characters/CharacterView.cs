@@ -29,6 +29,7 @@ namespace ResortIsland.Characters
         private float clock;
 
         public CharacterState State => state;
+        public float ActionCycleDuration => 2f / Mathf.Max(actionFps, 0.01f);
 
         private void Awake()
         {

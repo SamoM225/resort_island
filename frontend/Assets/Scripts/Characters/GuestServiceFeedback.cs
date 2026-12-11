@@ -18,8 +18,7 @@ namespace ResortIsland.Characters
         private static Sprite progressSprite;
 
         private GuestAI guest;
-        private BuildingService service;
-        private object identity;
+        private ServiceTicket ticket;
         private Canvas canvas;
         private Image progressRing;
         private GameObject bubble;
@@ -27,20 +26,19 @@ namespace ResortIsland.Characters
         private bool completed;
         private float completionUntil;
 
-        public void Bind(GuestAI guestAi, BuildingService buildingService, object unitIdentity)
+        public void Bind(GuestAI guestAi, ServiceTicket serviceTicket)
         {
             guest = guestAi;
-            service = buildingService;
-            identity = unitIdentity;
-            if (service != null || Time.unscaledTime >= completionUntil)
+            ticket = serviceTicket;
+            if (ticket != null || Time.unscaledTime >= completionUntil)
                 completed = false;
-            if (service != null) EnsureView();
+            if (ticket != null) EnsureView();
             Refresh();
         }
 
         public void ShowCompletion()
         {
-            if (service == null || guest == null || identity == null) return;
+            if (ticket == null || guest == null) return;
             EnsureView();
             completed = true;
             completionUntil = Time.unscaledTime + 0.35f;
@@ -71,7 +69,7 @@ namespace ResortIsland.Characters
                 return;
             }
 
-            if (service == null || guest == null || !guest.isActiveAndEnabled)
+            if (ticket == null || guest == null || !guest.isActiveAndEnabled)
             {
                 if (canvas != null) canvas.gameObject.SetActive(false);
                 return;
@@ -80,22 +78,22 @@ namespace ResortIsland.Characters
             EnsureView();
             canvas.gameObject.SetActive(true);
 
-            if (service.IsServed(identity))
+            if (ticket.IsServed)
             {
                 ShowCompletion();
                 return;
             }
 
-            bool seated = service.TryGetProgress(identity, out double progress);
+            bool seated = ticket.State == TicketState.Seated;
             bool showProgress = GuestServiceVisualState.ShowProgressRing(
                 guest.State == GuestState.ReceivingService, seated);
             progressRing.gameObject.SetActive(showProgress);
             if (showProgress)
-                progressRing.fillAmount = GuestServiceVisualState.ProgressFill(progress);
+                progressRing.fillAmount = GuestServiceVisualState.ProgressFill(ticket.Progress);
 
-            double waited = 0;
+            double waited = ticket.WaitSeconds;
             bool actuallyWaiting = guest.State == GuestState.WaitingForService &&
-                                   service.TryGetWaitSeconds(identity, out waited);
+                                   ticket.State == TicketState.Waiting;
             bool waiting = GuestServiceVisualState.ShowWaitingBubble(waited, actuallyWaiting);
             bubble.SetActive(waiting);
         }

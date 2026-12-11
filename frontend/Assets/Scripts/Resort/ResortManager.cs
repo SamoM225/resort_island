@@ -1,5 +1,5 @@
-using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Tilemaps;
@@ -343,8 +343,8 @@ namespace ResortIsland.Resort
             placed.Init(config);
             placed.SetRotation(rotation);
             placed.SiteId = siteId;
-            placed.gameObject.AddComponent<BuildingOccupancy>().Init(Tuning.Capacity(placed.Level));
-            placed.gameObject.AddComponent<WorkerBuildingOccupancy>();
+            if (placed.GetComponent<WorkerBuildingOccupancy>() == null)
+                placed.gameObject.AddComponent<WorkerBuildingOccupancy>();
             Register(placed, origin);
             buildings.Add(placed);
             if (siteId != null) bySite[siteId] = placed;
@@ -1007,8 +1007,7 @@ namespace ResortIsland.Resort
                     ai.Assign(null, Vector3Int.zero);
                     continue;
                 }
-                if (!ai.Assign(ai.AssignedBuilding, ai.AssignedSlot))
-                    continue;
+                ai.Assign(ai.AssignedBuilding, ai.AssignedSlot);
                 assigned.Add(ai.AssignedBuilding);
             }
 
@@ -1056,6 +1055,13 @@ namespace ResortIsland.Resort
             if (target == null || !buildings.Contains(target) || SelectedWorker == null ||
                 SelectedWorker.IsOnBreak)
                 return false;
+            foreach (GameObject workerObject in workers)
+            {
+                if (workerObject == null) continue;
+                WorkerAI assignedWorker = workerObject.GetComponent<WorkerAI>();
+                if (assignedWorker != null && assignedWorker.AssignedBuilding == target)
+                    return false;
+            }
 
             WorkerAI selectedWorker = SelectedWorker;
             if (!selectedWorker.Assign(target, FindWorkerSlot(target, selectedWorker)))

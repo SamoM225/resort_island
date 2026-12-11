@@ -99,94 +99,46 @@ namespace ResortIsland.Tests
         }
 
         [Test]
-        public void GuestIdentity_TracksItsOwnQueueWaitAndServiceProgress()
+        public void TicketsHaveDistinctSpotsAndAdvanceInQueueOrder()
         {
-            BuildingService service = new BuildingService("drinks", 1, rules) { Staffed = true };
-            object seatedGuest = new object();
-            object waitingGuest = new object();
+            BuildingService service = Building(staffed: true);
+            var tickets = new List<ServiceTicket>();
+            for (int i = 0; i < 5; i++)
+                tickets.Add(service.Arrive());
 
-            service.Arrive(seatedGuest);
-            service.Arrive(waitingGuest);
-            service.Tick(6.0);
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4 }, tickets.ConvertAll(ticket => ticket.Spot));
+            Assert.AreEqual(0, tickets[3].QueuePosition);
+            Assert.AreEqual(1, tickets[4].QueuePosition);
 
-            Assert.IsTrue(service.TryGetProgress(seatedGuest, out double progress));
-            Assert.AreEqual(0.5, progress, Tolerance);
-            Assert.IsFalse(service.TryGetWaitSeconds(seatedGuest, out _));
-            Assert.IsFalse(service.TryGetProgress(waitingGuest, out _));
-            Assert.IsTrue(service.TryGetWaitSeconds(waitingGuest, out double waited));
-            Assert.AreEqual(6.0, waited, Tolerance);
+            service.Tick(rules.ServiceTime);
 
-            service.Tick(6.0);
-            Assert.IsFalse(service.TryGetProgress(seatedGuest, out _));
-            Assert.IsTrue(service.IsServed(seatedGuest));
-            Assert.IsFalse(service.IsServed(waitingGuest));
-            Assert.IsTrue(service.TryGetProgress(waitingGuest, out progress));
-            Assert.AreEqual(0.0, progress, Tolerance);
-            Assert.IsFalse(service.TryGetWaitSeconds(waitingGuest, out _));
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, tickets.GetRange(0, 3).ConvertAll(ticket => ticket.CompletedSpot));
+            CollectionAssert.AreEqual(new[] { TicketState.Served, TicketState.Served, TicketState.Served, TicketState.Seated, TicketState.Seated },
+                tickets.ConvertAll(ticket => ticket.State));
+            Assert.AreEqual(0, tickets[3].Spot);
+            Assert.AreEqual(1, tickets[4].Spot);
         }
 
         [Test]
-        public void ServedIdentity_SurvivesSeatRemovalUntilForgotten()
+        public void TicketTracksItsOwnWaitAndConfiguredServiceProgress()
         {
-            BuildingService service = new BuildingService("drinks", 1, rules) { Staffed = true };
-            object guest = new object();
-            service.Arrive(guest);
+            var service = new BuildingService("drinks", 1, rules) { Staffed = true };
+            ServiceTicket seated = service.Arrive();
+            ServiceTicket waiting = service.Arrive();
 
-            service.Tick(12.0);
+            service.Tick(rules.ServiceTime / 2.0);
 
-            Assert.AreEqual(0, service.Seated);
-            Assert.IsFalse(service.TryGetProgress(guest, out _));
-            Assert.IsTrue(service.IsServed(guest));
-            service.Forget(guest);
-            Assert.IsFalse(service.IsServed(guest));
-        }
+            Assert.AreEqual(TicketState.Seated, seated.State);
+            Assert.AreEqual(0.5f, seated.Progress, Tolerance);
+            Assert.AreEqual(TicketState.Waiting, waiting.State);
+            Assert.AreEqual(rules.ServiceTime / 2.0, waiting.WaitSeconds, Tolerance);
 
-        [Test]
-        public void SubsequentServiceCycle_UsesItsOwnIdentityAndProgress()
-        {
-            BuildingService service = new BuildingService("drinks", 1, rules) { Staffed = true };
-            object primaryCycle = new object();
-            object secondaryCycle = new object();
-            service.Arrive(primaryCycle);
-            service.Tick(12.0);
-            service.Arrive(secondaryCycle);
-            service.Tick(6.0);
+            service.Tick(rules.ServiceTime / 2.0);
 
-            Assert.IsTrue(service.IsServed(primaryCycle));
-            Assert.IsFalse(service.IsServed(secondaryCycle));
-            Assert.IsTrue(service.TryGetProgress(secondaryCycle, out double progress));
-            Assert.AreEqual(0.5, progress, Tolerance);
-        }
-
-        [Test]
-        public void Cancel_RemovesOnlyTheMatchingGuestFromQueueAndSeats()
-        {
-            BuildingService service = new BuildingService("drinks", 1, rules) { Staffed = true };
-            object seatedGuest = new object();
-            object waitingGuest = new object();
-            service.Arrive(seatedGuest);
-            service.Arrive(waitingGuest);
-
-            service.Cancel(seatedGuest);
-
-            Assert.AreEqual(1, service.Seated);
-            Assert.AreEqual(0, service.Waiting);
-            Assert.IsTrue(service.TryGetProgress(waitingGuest, out _));
-            Assert.IsFalse(service.TryGetProgress(seatedGuest, out _));
-        }
-
-        [Test]
-        public void Forget_ClearsGuestIdentityWithoutChangingWaveQueue()
-        {
-            BuildingService service = new BuildingService("drinks", 1, rules) { Staffed = true };
-            object guest = new object();
-            service.Arrive(guest);
-
-            service.Forget(guest);
-
-            Assert.AreEqual(1, service.Seated);
-            Assert.IsFalse(service.TryGetProgress(guest, out _));
-            Assert.IsTrue(service.TryGetProgress(null, out _));
+            Assert.IsTrue(seated.IsServed);
+            Assert.AreEqual(1f, seated.Progress);
+            Assert.AreEqual(TicketState.Seated, waiting.State);
+            Assert.AreEqual(0f, waiting.Progress);
         }
 
         [Test]

@@ -1,7 +1,5 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
-using ResortIsland.Config;
 using ResortIsland.Resort;
 using ResortIsland.Waves;
 
@@ -27,173 +25,100 @@ namespace ResortIsland.Characters
         private const int OnPathCost = 10;
         private const int TurnCost = 2;
 
+        private static readonly HashSet<GuestAI> ActiveGuests = new HashSet<GuestAI>();
+
         [SerializeField, Min(0.05f)] private float speed = 0.6f;
-        [SerializeField, Min(0.1f)] private float serviceSeconds = 2.5f;
         [SerializeField, Min(0.1f)] private float retrySeconds = 0.75f;
-        [SerializeField, Min(1)] private int maxSelectionRetries = 8;
 
         private readonly List<Vector3Int> route = new List<Vector3Int>();
         private readonly GuestNeedManager needs = new GuestNeedManager();
         private ResortManager resort;
         private Pier pier;
         private CharacterView view;
-        private SpriteRenderer spriteRenderer;
+        private ServiceTicket ticket;
         private PlacedBuilding target;
-        private BuildingOccupancy targetOccupancy;
+        private GuestQueueLayout queueLayout;
         private Vector3Int cell;
+        private Vector3Int reservedCell;
         private int routeIndex;
-        private int selectionRetries;
+        private int routeSpot = -1;
+        private int lastSpot = -1;
         private float timer;
+        private bool hasReservedCell;
         private bool initialized;
+        private bool serviceCompleted;
+        private bool presentingCompletedService;
         private GuestState state = GuestState.Arriving;
-        private WaveBuildings waveBuildings;
-        private readonly List<GuestServiceCycle> serviceCycles = new List<GuestServiceCycle>();
-        private GuestServiceCycle activeServiceCycle;
-        private bool awaitingPrimaryWaveService;
 
         public GuestState State => state;
         public IReadOnlyList<string> RemainingNeeds => needs.Remaining;
-        public string PrimaryNeedId { get; private set; }
 
-        public void Initialize(ResortManager resortManager, Pier arrivalPier, string primaryNeedId)
+        public static bool OccupiesCell(ResortManager resort, Vector3Int candidate)
+        {
+            foreach (GuestAI guest in ActiveGuests)
+                if (guest != null && guest.resort == resort &&
+                    (guest.cell == candidate || (guest.hasReservedCell && guest.reservedCell == candidate)))
+                    return true;
+            return false;
+        }
+
+        public void Initialize(ResortManager resortManager, Pier arrivalPier, string needId, ServiceTicket serviceTicket,
+            PlacedBuilding assignedBuilding, GuestQueueLayout assignedQueue)
         {
             resort = resortManager;
             pier = arrivalPier;
+            ticket = serviceTicket;
+            target = assignedBuilding;
+            queueLayout = assignedQueue;
             view = GetComponent<CharacterView>();
-            spriteRenderer = GetComponent<SpriteRenderer>();
 
-            if (pier != null && pier.HasDock)
-                cell = pier.Dock.LandingCell;
-            else
-                cell = resort != null ? resort.WorldToCell(transform.position) : Vector3Int.zero;
-            if (resort != null)
-            {
-                transform.position = resort.CellToWorld(cell);
-                ResortSorting.Apply(gameObject);
-            }
-
-            string secondaryNeedId = null;
-            if (!string.IsNullOrEmpty(primaryNeedId) && resort != null &&
-                UnityEngine.Random.value < 0.35f)
-            {
-                var alternatives = new List<string>();
-                foreach (NeedConfig need in resort.ActiveNeeds)
-                    if (need != null && need.Id != primaryNeedId)
-                        alternatives.Add(need.Id);
-                if (alternatives.Count > 0)
-                    secondaryNeedId = alternatives[UnityEngine.Random.Range(0, alternatives.Count)];
-            }
-
-            needs.Set(primaryNeedId, secondaryNeedId);
-            if (needs.IsEmpty && resort != null)
-            {
-                var defaults = new List<string>();
-                foreach (NeedConfig need in resort.ActiveNeeds)
-                    if (need != null && !string.IsNullOrEmpty(need.Id))
-                        defaults.Add(need.Id);
-                if (defaults.Count > 0)
-                {
-                    string selected = defaults[UnityEngine.Random.Range(0, defaults.Count)];
-                    needs.Set(selected, secondaryNeedId);
-                }
-            }
-
-            state = GuestState.Arriving;
-            PrimaryNeedId = !string.IsNullOrEmpty(primaryNeedId) ? primaryNeedId :
-                (needs.Remaining.Count > 0 ? needs.Remaining[0] : null);
-            initialized = resort != null;
-            if (initialized)
-            {
-                view.SetState(CharacterState.Rest);
-                timer = Time.time + 0.25f;
-            }
-            else
+            if (ticket == null || ticket.NeedId != needId || resort == null || target == null || queueLayout == null)
             {
                 enabled = false;
-            }
-        }
-
-        public void WaitForPrimaryWaveService()
-        {
-            awaitingPrimaryWaveService = true;
-        }
-
-        public void BindWaveService(WaveBuildings buildings, BuildingService service, object identity, PlacedBuilding building)
-        {
-            if (service == null)
-            {
-                ForgetServiceCycles();
-                waveBuildings = null;
-                activeServiceCycle = null;
-                awaitingPrimaryWaveService = false;
-                GuestServiceFeedback existingFeedback = GetComponent<GuestServiceFeedback>();
-                if (existingFeedback != null) existingFeedback.Bind(this, null, null);
                 return;
             }
 
-            waveBuildings = buildings;
-            activeServiceCycle = new GuestServiceCycle(service, identity ?? this, building);
-            serviceCycles.Add(activeServiceCycle);
-            awaitingPrimaryWaveService = false;
+            cell = resort.WorldToCell(transform.position);
+            ResortSorting.Apply(gameObject);
+            needs.Set(needId);
+            lastSpot = ticket.State == TicketState.Served ? ticket.CompletedSpot : ticket.Spot;
+
+            state = GuestState.Arriving;
+            initialized = true;
+            ActiveGuests.Add(this);
+            view.SetState(CharacterState.Rest);
+            timer = Time.time + 0.25f;
             GuestServiceFeedback feedback = GetComponent<GuestServiceFeedback>();
             if (feedback == null) feedback = gameObject.AddComponent<GuestServiceFeedback>();
-            if (feedback != null)
-                feedback.Bind(this, service, activeServiceCycle.Identity);
+            feedback.Bind(this, ticket);
         }
 
         private void OnDestroy()
         {
-            ForgetServiceCycles();
-        }
-
-        private void ForgetServiceCycles()
-        {
-            if (waveBuildings != null)
-                foreach (GuestServiceCycle cycle in serviceCycles)
-                    waveBuildings.Forget(cycle.Identity);
-            serviceCycles.Clear();
-            activeServiceCycle = null;
+            ActiveGuests.Remove(this);
+            ticket?.Forget();
+            ticket?.Forget();
         }
 
         private void Update()
         {
             if (!initialized || resort == null || !resort.IsReady) return;
-            if (awaitingPrimaryWaveService) return;
 
-            if (activeServiceCycle != null && activeServiceCycle.Service.IsServed(activeServiceCycle.Identity))
-            {
-                CompleteService();
-                return;
-            }
-
-            switch (State)
+            switch (state)
             {
                 case GuestState.Arriving:
-                    if (Time.time >= timer) ChangeState(GuestState.EvaluatingNeeds);
-                    break;
-                case GuestState.EvaluatingNeeds:
-                    ChangeState(needs.IsEmpty ? GuestState.MovingToExit : GuestState.SelectingBuilding);
-                    break;
-                case GuestState.SelectingBuilding:
-                    SelectBuilding();
+                    if (Time.time >= timer)
+                        ChangeState(GuestState.MovingToBuilding);
                     break;
                 case GuestState.MovingToBuilding:
-                    WalkToBuilding();
+                    WalkToQueueSpot();
                     break;
                 case GuestState.WaitingForService:
-                    if (Time.time >= timer) TryOccupyTarget();
-                    break;
                 case GuestState.ReceivingService:
-                    if (activeServiceCycle == null && Time.time >= timer)
-                        CompleteService();
-                    break;
-                case GuestState.CheckingRemainingNeeds:
-                    ChangeState(needs.IsEmpty ? GuestState.MovingToExit : GuestState.SelectingBuilding);
+                    UpdateWaitingSpot();
                     break;
                 case GuestState.MovingToExit:
                     WalkToExit();
-                    break;
-                case GuestState.Leaving:
                     break;
             }
         }
@@ -216,227 +141,189 @@ namespace ResortIsland.Characters
             }
         }
 
-        private void SelectBuilding()
+        private void WalkToQueueSpot()
         {
-            if (needs.IsEmpty)
+            if (hasReservedCell)
             {
-                ChangeState(GuestState.MovingToExit);
+                if (!WalkRoute())
+                {
+                    hasReservedCell = false;
+                    route.Clear();
+                    routeIndex = 0;
+                    routeSpot = -1;
+                    WaitForService();
+                }
+                return;
+            }
+            if (!TryGetQueueGoal(out int spot, out Vector3Int goal))
+            {
+                if (ticket.State == TicketState.Served)
+                    BeginCompletedServicePresentation();
+                else
+                    WaitForService();
                 return;
             }
 
-            string needId = needs.Remaining[0];
-            PlacedBuilding best = null;
-            int bestDistance = int.MaxValue;
-            foreach (PlacedBuilding building in resort.Buildings)
+            if (cell == goal)
             {
-                if (building == null || building.Config == null || building.Config.ServedNeed == null)
-                    continue;
-                if (building.Config.ServedNeed.Id != needId)
-                    continue;
-                if (activeServiceCycle != null && activeServiceCycle.Building != null &&
-                    building != activeServiceCycle.Building)
-                    continue;
-
-                BuildingOccupancy occupancy = building.GetComponent<BuildingOccupancy>();
-                if (occupancy == null)
-                {
-                    occupancy = building.gameObject.AddComponent<BuildingOccupancy>();
-                    occupancy.Init(resort.Tuning.Capacity(1));
-                }
-                BuildingServiceLink serviceLink = building.GetComponent<BuildingServiceLink>();
-                bool modelManaged = activeServiceCycle != null ||
-                                    (waveBuildings != null && serviceLink != null && serviceLink.Service != null);
-                if (occupancy.Available <= 0 && !modelManaged)
-                    continue;
-                if (!resort.IsUsableEntrance(building.EntranceCell))
-                    continue;
-                if (!TryFindRoute(building.EntranceCell))
-                    continue;
-
-                int distance = Mathf.Abs(building.EntranceCell.x - cell.x) + Mathf.Abs(building.EntranceCell.y - cell.y);
-                if (best == null || distance < bestDistance)
-                {
-                    best = building;
-                    bestDistance = distance;
-                }
+                if (ticket.State == TicketState.Served)
+                    BeginCompletedServicePresentation();
+                else if (ticket.State == TicketState.Seated)
+                    ChangeState(GuestState.ReceivingService);
+                else
+                    ChangeState(GuestState.WaitingForService);
+                return;
             }
 
-            if (best == null)
+            if (routeSpot != spot || routeIndex >= route.Count)
             {
-                selectionRetries++;
-                if (selectionRetries >= maxSelectionRetries)
+                if (!TryFindRoute(goal))
                 {
-                    if (activeServiceCycle != null)
-                    {
-                        selectionRetries = 0;
-                        ChangeState(GuestState.WaitingForService);
-                        timer = Time.time + retrySeconds;
-                        return;
-                    }
+                    WaitForService();
+                    return;
+                }
+                routeSpot = spot;
+                routeIndex = 1;
+            }
 
-                    needs.Fulfill(needId);
-                    selectionRetries = 0;
-                    ChangeState(needs.IsEmpty ? GuestState.MovingToExit : GuestState.SelectingBuilding);
+            if (!WalkRoute())
+            {
+                route.Clear();
+                routeIndex = 0;
+                routeSpot = -1;
+                WaitForService();
+            }
+        }
+
+        private void UpdateWaitingSpot()
+        {
+            if (!TryGetQueueGoal(out _, out Vector3Int goal))
+            {
+                if (ticket.State == TicketState.Served)
+                {
+                    if (presentingCompletedService && Time.time >= timer)
+                        CompleteService();
+                    else
+                        BeginCompletedServicePresentation();
+                }
+                else if (Time.time >= timer)
+                    ChangeState(GuestState.MovingToBuilding);
+                return;
+            }
+
+            if (cell != goal)
+            {
+                if (Time.time >= timer)
+                    ChangeState(GuestState.MovingToBuilding);
+                return;
+            }
+
+            if (ticket.State == TicketState.Served)
+            {
+                if (presentingCompletedService)
+                {
+                    if (Time.time >= timer)
+                        CompleteService();
+                }
+                else if (state == GuestState.ReceivingService)
+                {
+                    CompleteService();
                 }
                 else
                 {
-                    ChangeState(GuestState.WaitingForService);
-                    timer = Time.time + retrySeconds;
+                    BeginCompletedServicePresentation();
                 }
-                return;
             }
-
-            selectionRetries = 0;
-            target = best;
-            targetOccupancy = target.GetComponent<BuildingOccupancy>();
-            if (!TryFindRoute(target.EntranceCell))
-            {
-                target = null;
-                selectionRetries++;
-                timer = Time.time + retrySeconds;
+            else if (ticket.State == TicketState.Seated && state != GuestState.ReceivingService)
+                ChangeState(GuestState.ReceivingService);
+            else if (ticket.State == TicketState.Waiting && state != GuestState.WaitingForService)
                 ChangeState(GuestState.WaitingForService);
-                return;
-            }
-            routeIndex = 1;
-            ChangeState(GuestState.MovingToBuilding);
         }
 
-        private void TryOccupyTarget()
+        private bool TryGetQueueGoal(out int spot, out Vector3Int goal)
         {
-            if (target == null)
-            {
-                ChangeState(GuestState.SelectingBuilding);
-                return;
-            }
-            if (targetOccupancy == null)
-                targetOccupancy = target.GetComponent<BuildingOccupancy>();
-
-            if (activeServiceCycle == null && waveBuildings != null)
-                AttachServiceCycleForTarget();
-
-            if (activeServiceCycle != null)
-            {
-                if (activeServiceCycle.Service.IsServed(activeServiceCycle.Identity))
-                {
-                    CompleteService();
-                    return;
-                }
-
-                if (!activeServiceCycle.Service.TryGetProgress(activeServiceCycle.Identity, out _))
-                {
-                    timer = Time.time + retrySeconds;
-                    ChangeState(GuestState.WaitingForService);
-                    return;
-                }
-
-                timer = float.PositiveInfinity;
-                ChangeState(GuestState.ReceivingService);
-                return;
-            }
-
-            if (targetOccupancy != null && targetOccupancy.TryOccupy(this))
-            {
-                timer = activeServiceCycle == null ? Time.time + serviceSeconds : float.PositiveInfinity;
-                ChangeState(GuestState.ReceivingService);
-                if (activeServiceCycle != null && activeServiceCycle.Service.IsServed(activeServiceCycle.Identity))
-                    CompleteService();
-            }
+            goal = default;
+            spot = ticket.State == TicketState.Served ? ticket.CompletedSpot : ticket.Spot;
+            if (spot >= 0)
+                lastSpot = spot;
             else
-            {
-                timer = Time.time + retrySeconds;
-                state = GuestState.WaitingForService;
-            }
+                spot = lastSpot;
+
+            return spot >= 0 && queueLayout.TryGetCell(spot, out goal);
+        }
+
+        private void WaitForService()
+        {
+            timer = Time.time + retrySeconds;
+            ChangeState(GuestState.WaitingForService);
         }
 
         private void CompleteService()
         {
-            bool waveServed = activeServiceCycle != null;
-            if (waveServed)
+            if (!serviceCompleted)
             {
+                needs.Fulfill(ticket.NeedId);
+                serviceCompleted = true;
                 GuestServiceFeedback feedback = GetComponent<GuestServiceFeedback>();
                 if (feedback != null) feedback.ShowCompletion();
             }
-            if (targetOccupancy != null)
-                targetOccupancy.Release(this);
-            if (needs.Remaining.Count > 0)
-                needs.Fulfill(needs.Remaining[0]);
-            activeServiceCycle = null;
-            target = null;
-            targetOccupancy = null;
-            ChangeState(GuestState.CheckingRemainingNeeds);
+            route.Clear();
+            routeIndex = 0;
+            routeSpot = -1;
+            hasReservedCell = false;
+            ChangeState(GuestState.MovingToExit);
         }
 
-        private void AttachServiceCycleForTarget()
+        private void BeginCompletedServicePresentation()
         {
-            BuildingServiceLink link = target != null ? target.GetComponent<BuildingServiceLink>() : null;
-            if (link == null || link.Service == null) return;
-
-            object identity = new object();
-            BuildingService service = link.Arrive(identity);
-            if (service == null) return;
-            activeServiceCycle = new GuestServiceCycle(service, identity, target);
-            serviceCycles.Add(activeServiceCycle);
-            GuestServiceFeedback feedback = GetComponent<GuestServiceFeedback>();
-            if (feedback == null) feedback = gameObject.AddComponent<GuestServiceFeedback>();
-            feedback.Bind(this, activeServiceCycle.Service, activeServiceCycle.Identity);
-        }
-
-        private void WalkToBuilding()
-        {
-            if (target == null)
-            {
-                ChangeState(GuestState.SelectingBuilding);
+            if (presentingCompletedService)
                 return;
-            }
 
-            if (WalkRoute())
-                return;
-            if (target.EntranceCell != cell)
-            {
-                if (TryFindRoute(target.EntranceCell))
-                {
-                    routeIndex = 1;
-                    return;
-                }
-                target = null;
-                timer = Time.time + retrySeconds;
-                ChangeState(GuestState.WaitingForService);
-                return;
-            }
-
-            TryOccupyTarget();
+            presentingCompletedService = true;
+            timer = Time.time + view.ActionCycleDuration;
+            ChangeState(GuestState.ReceivingService);
         }
 
         private void WalkToExit()
         {
             Vector3Int exit = pier != null && pier.HasDock ? pier.Dock.LandingCell : cell;
-            if (TryWalkOneStep(exit))
+            if (cell == exit)
             {
                 ChangeState(GuestState.Leaving);
                 Destroy(gameObject);
                 return;
             }
 
-            if (!TryFindRoute(exit))
+            if (hasReservedCell)
             {
-                ChangeState(GuestState.Leaving);
-                Destroy(gameObject);
+                if (!WalkRoute())
+                {
+                    hasReservedCell = false;
+                    route.Clear();
+                    routeIndex = 0;
+                    timer = Time.time + retrySeconds;
+                }
                 return;
             }
-            routeIndex = 1;
-        }
 
-        private bool TryWalkOneStep(Vector3Int goal)
-        {
-            if (cell == goal)
-                return true;
             if (routeIndex >= route.Count)
             {
-                if (!TryFindRoute(goal)) return false;
+                if (Time.time < timer)
+                    return;
+                if (!TryFindRoute(exit))
+                {
+                    timer = Time.time + retrySeconds;
+                    return;
+                }
                 routeIndex = 1;
             }
-            WalkRoute();
-            return cell == goal;
+
+            if (!WalkRoute())
+            {
+                route.Clear();
+                routeIndex = 0;
+                timer = Time.time + retrySeconds;
+            }
         }
 
         private bool WalkRoute()
@@ -446,12 +333,14 @@ namespace ResortIsland.Characters
             Vector3Int next = route[routeIndex];
             PathNetwork paths = resort.Paths;
             if (next != cell &&
-                !resort.IsFree(next) &&
-                (paths == null || !paths.Contains(next)))
+                (!resort.IsFree(next) && (paths == null || !paths.Contains(next)) ||
+                 IsOccupiedByOtherGuest(next)))
             {
                 return false;
             }
 
+            reservedCell = next;
+            hasReservedCell = next != cell;
             Vector3 worldGoal = resort.CellToWorld(next);
             view.FaceDelta(worldGoal - transform.position);
             transform.position = Vector3.MoveTowards(transform.position, worldGoal, speed * Time.deltaTime);
@@ -459,32 +348,33 @@ namespace ResortIsland.Characters
             if ((transform.position - worldGoal).sqrMagnitude < 0.0001f)
             {
                 cell = next;
+                hasReservedCell = false;
                 routeIndex++;
             }
             return true;
+        }
+
+        private bool IsOccupiedByOtherGuest(Vector3Int candidate)
+        {
+            foreach (GuestAI other in ActiveGuests)
+            {
+                if (other == null || other == this || other.resort != resort || other.state == GuestState.Leaving)
+                    continue;
+                if (other.cell == candidate || (other.hasReservedCell && other.reservedCell == candidate))
+                    return true;
+            }
+            return false;
         }
 
         private bool TryFindRoute(Vector3Int goal)
         {
             PathNetwork paths = resort.Paths;
             bool OnPath(Vector3Int c) => paths != null && paths.Contains(c);
-            bool Walkable(Vector3Int c) => c == cell || OnPath(c) || resort.IsFree(c);
+            bool Walkable(Vector3Int c) =>
+                (c == cell || OnPath(c) || resort.IsFree(c)) &&
+                (c == cell || !IsOccupiedByOtherGuest(c));
             return PathFinder.TryFind(new[] { cell }, Walkable, c => c == goal, route,
                 OnPath, OffPathCost, OnPathCost, TurnCost) && route.Count > 1;
-        }
-
-        private sealed class GuestServiceCycle
-        {
-            public GuestServiceCycle(BuildingService service, object identity, PlacedBuilding building)
-            {
-                Service = service;
-                Identity = identity;
-                Building = building;
-            }
-
-            public BuildingService Service { get; }
-            public object Identity { get; }
-            public PlacedBuilding Building { get; }
         }
     }
 }

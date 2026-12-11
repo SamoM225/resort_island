@@ -141,11 +141,13 @@ namespace ResortIsland.Tests
         {
             WaveBuildings buildings = new WaveBuildings(new[] { OneSeat("drinks"), OneSeat("drinks") });
 
-            buildings.Arrive("drinks");
-            buildings.Arrive("drinks");
+            ServiceTicket first = buildings.Arrive("drinks");
+            ServiceTicket second = buildings.Arrive("drinks");
 
             Assert.IsTrue(buildings.Queues.All(queue => queue.Seated == 1 && queue.Waiting == 0),
                 "Two one-seat bars should seat two guests at once.");
+            Assert.AreEqual(0, first.BuildingIndex);
+            Assert.AreEqual(1, second.BuildingIndex);
         }
 
         [Test]
