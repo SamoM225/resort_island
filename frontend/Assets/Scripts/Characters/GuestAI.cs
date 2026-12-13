@@ -25,11 +25,12 @@ namespace ResortIsland.Characters
         [SerializeField, Min(0.05f)] private float speed = 0.6f;
         [SerializeField, Min(0.1f)] private float retrySeconds = 0.75f;
         [SerializeField, Min(0f)] private float disembarkSpreadSeconds = 1.5f;
-        [SerializeField, Min(1)] private int strollSteps = 10;
+        [SerializeField, Min(1)] private int strollSteps = 60;
         [SerializeField] private Vector2 strollPauseSeconds = new Vector2(1f, 3f);
 
         private readonly List<Vector3Int> route = new List<Vector3Int>();
         private List<Vector3Int> strollCells;
+        private System.Func<Vector3Int, bool> avoidWhileStrolling = _ => false;
         private readonly GuestNeedManager needs = new GuestNeedManager();
         private ResortManager resort;
         private Pier pier;
@@ -51,10 +52,12 @@ namespace ResortIsland.Characters
         public GuestState State => state;
         public IReadOnlyList<string> RemainingNeeds => needs.Remaining;
 
-        public void Initialize(ResortManager resortManager, Pier arrivalPier, string needId)
+        public void Initialize(ResortManager resortManager, Pier arrivalPier, string needId,
+            System.Func<Vector3Int, bool> avoidCells = null)
         {
             resort = resortManager;
             pier = arrivalPier;
+            if (avoidCells != null) avoidWhileStrolling = avoidCells;
             view = GetComponent<CharacterView>();
 
             if (resort == null || string.IsNullOrEmpty(needId))
@@ -192,7 +195,12 @@ namespace ResortIsland.Characters
                 return;
 
             if (strollCells == null)
-                strollCells = GuestPaths.Reachable(cell, OnPath, strollSteps);
+                strollCells = GuestPaths.StrollTargets(cell, OnPath, strollSteps, avoidWhileStrolling);
+            if (strollCells.Count == 0)
+            {
+                timer = Time.time + retrySeconds;
+                return;
+            }
             Vector3Int goal = strollCells[Random.Range(0, strollCells.Count)];
             if (goal == cell || !TryFindRoute(goal))
             {

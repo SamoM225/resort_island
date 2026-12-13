@@ -14,9 +14,11 @@ namespace ResortIsland.Characters
         [SerializeField] private IslandGenerator island;
         [SerializeField] private Pier pier;
         [SerializeField] private GameObject[] guestPrefabs;
+        [SerializeField, Min(0)] private int keptClearQueueSpots = 8;
 
         private readonly Dictionary<PlacedBuilding, GuestQueueLayout> queueLayouts = new Dictionary<PlacedBuilding, GuestQueueLayout>();
         private readonly Dictionary<WaveArrivalUnit, GuestAI> waiting = new Dictionary<WaveArrivalUnit, GuestAI>();
+        private readonly HashSet<Vector3Int> queueCells = new HashSet<Vector3Int>();
         private int nextPrefab;
 
         public event Action<GuestAI> GuestSpawned;
@@ -32,6 +34,7 @@ namespace ResortIsland.Characters
             queueLayouts.Clear();
 
             Vector3Int landing = Landing();
+            MarkQueueCells(landing);
             List<Vector3Int> cells = NearestCells.Take(GuestPaths.Reachable(landing, OnPath, DisembarkSteps), landing, units.Count);
             for (int i = 0; i < units.Count; i++)
             {
@@ -40,7 +43,7 @@ namespace ResortIsland.Characters
                     continue;
 
                 GuestAI ai = Create(cells[i]);
-                ai.Initialize(resort, pier, unit.NeedId);
+                ai.Initialize(resort, pier, unit.NeedId, queueCells.Contains);
                 waiting.Add(unit, ai);
                 GuestSpawned?.Invoke(ai);
             }
@@ -82,6 +85,14 @@ namespace ResortIsland.Characters
 
             waiting.Remove(unit);
             if (ai != null) ai.Leave();
+        }
+
+        private void MarkQueueCells(Vector3Int landing)
+        {
+            queueCells.Clear();
+            foreach (PlacedBuilding building in resort.Buildings)
+                if (building != null && building.Config != null && building.Config.ServedNeed != null)
+                    queueCells.UnionWith(QueueLayoutFor(building, landing).Cells(keptClearQueueSpots));
         }
 
         private bool CanSpawn()

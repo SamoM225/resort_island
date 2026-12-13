@@ -55,6 +55,16 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void CellsListsTheFirstSpotsFromTheEntranceOutward()
+        {
+            var approach = new[] { new Vector3Int(0, 0, 0), new Vector3Int(1, 0, 0), new Vector3Int(2, 0, 0) };
+            var layout = new GuestQueueLayout(approach, _ => true, Vector3Int.down);
+
+            CollectionAssert.AreEqual(new[] { new Vector3Int(2, 0, 0), new Vector3Int(1, 0, 0) }, layout.Cells(2));
+            CollectionAssert.IsEmpty(layout.Cells(0));
+        }
+
+        [Test]
         public void SpotsBeyondTheStandableCellsCrowdOntoTheQueueTail()
         {
             var approach = new[]

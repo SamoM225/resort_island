@@ -28,6 +28,16 @@ namespace ResortIsland.Characters
                 onPath, OffPathCost, OnPathCost, TurnCost);
         }
 
+        public static List<Vector3Int> StrollTargets(Vector3Int from, Func<Vector3Int, bool> onPath, int maxSteps,
+            Func<Vector3Int, bool> avoid)
+        {
+            if (avoid == null) throw new ArgumentNullException(nameof(avoid));
+
+            List<Vector3Int> cells = Reachable(from, onPath, maxSteps);
+            cells.RemoveAll(cell => cell == from || avoid(cell));
+            return cells;
+        }
+
         public static List<Vector3Int> Reachable(Vector3Int from, Func<Vector3Int, bool> onPath, int maxSteps)
         {
             if (onPath == null) throw new ArgumentNullException(nameof(onPath));

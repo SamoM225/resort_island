@@ -88,6 +88,28 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void StrollTargetsSkipTheCurrentCellAndAvoidedCells()
+        {
+            var queue = new HashSet<Vector3Int> { new Vector3Int(2, 1, 0), new Vector3Int(2, 0, 0) };
+
+            List<Vector3Int> targets = GuestPaths.StrollTargets(new Vector3Int(0, 0, 0), UPath.Contains, 60, queue.Contains);
+
+            CollectionAssert.AreEquivalent(new[]
+            {
+                new Vector3Int(0, 1, 0),
+                new Vector3Int(0, 2, 0),
+                new Vector3Int(1, 2, 0),
+                new Vector3Int(2, 2, 0)
+            }, targets);
+        }
+
+        [Test]
+        public void StrollTargetsAreEmptyWhenEveryPathCellIsAvoided()
+        {
+            CollectionAssert.IsEmpty(GuestPaths.StrollTargets(new Vector3Int(0, 0, 0), UPath.Contains, 60, _ => true));
+        }
+
+        [Test]
         public void NullArgumentsThrow()
         {
             var route = new List<Vector3Int>();
@@ -96,6 +118,7 @@ namespace ResortIsland.Tests
             Assert.Throws<ArgumentNullException>(() => GuestPaths.TryRoute(Vector3Int.zero, Vector3Int.one, _ => true, null, route));
             Assert.Throws<ArgumentNullException>(() => GuestPaths.TryRoute(Vector3Int.zero, Vector3Int.one, _ => true, _ => true, null));
             Assert.Throws<ArgumentNullException>(() => GuestPaths.Reachable(Vector3Int.zero, null, 1));
+            Assert.Throws<ArgumentNullException>(() => GuestPaths.StrollTargets(Vector3Int.zero, _ => true, 1, null));
         }
     }
 }

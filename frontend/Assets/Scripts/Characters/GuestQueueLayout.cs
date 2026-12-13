@@ -47,6 +47,13 @@ namespace ResortIsland.Characters
             return true;
         }
 
+        public IEnumerable<Vector3Int> Cells(int count)
+        {
+            for (int spot = 0; spot < count; spot++)
+                if (TryGetCell(spot, out Vector3Int cell))
+                    yield return cell;
+        }
+
         private bool TryAddNext()
         {
             Vector3Int last = cells[cells.Count - 1];
