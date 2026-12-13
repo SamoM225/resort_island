@@ -33,6 +33,24 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void WaveStart_SchedulesEveryUnitOfThePlanInArrivalOrder()
+        {
+            var scheduled = new List<IReadOnlyList<WaveArrivalUnit>>();
+            presenter.WaveScheduled += scheduled.Add;
+
+            machine.TryStartWave();
+            machine.TryTransitionTo(GameState.WaveActive);
+
+            Assert.AreEqual(1, scheduled.Count);
+            Assert.AreEqual(5, scheduled[0].Count);
+            Assert.IsEmpty(arrived);
+
+            presenter.Tick(90.0);
+
+            CollectionAssert.AreEqual(scheduled[0], arrived);
+        }
+
+        [Test]
         public void BeforeTheWave_NobodyArrives()
         {
             presenter.Tick(90.0);

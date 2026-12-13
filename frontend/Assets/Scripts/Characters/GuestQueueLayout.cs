@@ -8,6 +8,8 @@ namespace ResortIsland.Characters
     /// Maps each current ticket spot to a stable, distinct cell extending out from the building entrance.
     public sealed class GuestQueueLayout
     {
+        private const int DenseTail = 3;
+
         private readonly List<Vector3Int> cells = new List<Vector3Int>();
         private readonly HashSet<Vector3Int> used = new HashSet<Vector3Int>();
         private readonly Func<Vector3Int, bool> canStand;
@@ -35,10 +37,21 @@ namespace ResortIsland.Characters
 
             while (cells.Count <= spot)
                 if (!TryAddNext())
-                    return false;
+                {
+                    int tail = Math.Min(cells.Count, DenseTail);
+                    cell = cells[cells.Count - 1 - (spot - cells.Count) % tail];
+                    return true;
+                }
 
             cell = cells[spot];
             return true;
+        }
+
+        public IEnumerable<Vector3Int> Cells(int count)
+        {
+            for (int spot = 0; spot < count; spot++)
+                if (TryGetCell(spot, out Vector3Int cell))
+                    yield return cell;
         }
 
         private bool TryAddNext()

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ResortIsland.Waves
 {
@@ -21,6 +22,7 @@ namespace ResortIsland.Waves
         }
 
         public event Action<WaveArrivalUnit> UnitArrived;
+        public event Action<IReadOnlyList<WaveArrivalUnit>> WaveScheduled;
 
         public WaveArrivals Current { get; private set; }
 
@@ -47,6 +49,7 @@ namespace ResortIsland.Waves
             WavePlan plan = planner.Plan(state.NextWave) ?? new WavePlan(state.NextWave, 0, Array.Empty<NeedDemand>());
             Current = new WaveArrivals(plan, waveTimer);
             Current.UnitArrived += OnUnitArrived;
+            WaveScheduled?.Invoke(Current.Units);
         }
 
         private void Release()
