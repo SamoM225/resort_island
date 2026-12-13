@@ -53,5 +53,38 @@ namespace ResortIsland.Tests
             Assert.AreEqual(Vector3Int.up, second);
             Assert.AreEqual(new Vector3Int(0, 2, 0), third);
         }
+
+        [Test]
+        public void SpotsBeyondTheStandableCellsCrowdOntoTheQueueTail()
+        {
+            var approach = new[]
+            {
+                new Vector3Int(0, 0, 0),
+                new Vector3Int(1, 0, 0),
+                new Vector3Int(2, 0, 0),
+                new Vector3Int(3, 0, 0)
+            };
+            var layout = new GuestQueueLayout(approach, cell => System.Array.IndexOf(approach, cell) >= 0, Vector3Int.down);
+            var spots = new List<Vector3Int>();
+
+            for (int spot = 0; spot < 8; spot++)
+            {
+                Assert.IsTrue(layout.TryGetCell(spot, out Vector3Int cell));
+                spots.Add(cell);
+            }
+
+            CollectionAssert.AreEqual(new[]
+            {
+                new Vector3Int(3, 0, 0),
+                new Vector3Int(2, 0, 0),
+                new Vector3Int(1, 0, 0),
+                new Vector3Int(0, 0, 0),
+                new Vector3Int(0, 0, 0),
+                new Vector3Int(1, 0, 0),
+                new Vector3Int(2, 0, 0),
+                new Vector3Int(0, 0, 0)
+            }, spots);
+            Assert.IsTrue(spots.TrueForAll(cell => System.Array.IndexOf(approach, cell) >= 0));
+        }
     }
 }

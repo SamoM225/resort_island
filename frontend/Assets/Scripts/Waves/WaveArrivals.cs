@@ -21,11 +21,13 @@ namespace ResortIsland.Waves
 
             Duration = duration;
             schedule = Schedule(plan, duration);
+            Units = schedule.Select(arrival => arrival.Unit).ToList();
         }
 
         public event Action<WaveArrivalUnit> UnitArrived;
 
         public double Duration { get; }
+        public IReadOnlyList<WaveArrivalUnit> Units { get; }
         public int Total => schedule.Count;
         public int Arrived => next;
         public bool AllArrived => next == schedule.Count;

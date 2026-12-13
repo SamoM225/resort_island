@@ -18,12 +18,20 @@ namespace ResortIsland.Waves
             this.buildings = buildings ?? throw new ArgumentNullException(nameof(buildings));
             this.spawner = spawner ?? throw new ArgumentNullException(nameof(spawner));
             this.report = report;
+            arrivals.WaveScheduled += OnWaveScheduled;
             arrivals.UnitArrived += OnUnitArrived;
         }
 
         public void Dispose()
         {
+            arrivals.WaveScheduled -= OnWaveScheduled;
             arrivals.UnitArrived -= OnUnitArrived;
+        }
+
+        private void OnWaveScheduled(IReadOnlyList<WaveArrivalUnit> units)
+        {
+            if (units != null && units.Count > 0)
+                spawner.Disembark(units);
         }
 
         private void OnUnitArrived(WaveArrivalUnit unit)
@@ -39,11 +47,12 @@ namespace ResortIsland.Waves
             if (!buildings.Serves(unit.NeedId))
             {
                 report?.Invoke($"Unit {unit.Id} of need \"{unit.NeedId}\" arrived, but no building serves it.");
+                spawner.Dismiss(unit);
                 return;
             }
 
             ServiceTicket ticket = buildings.Arrive(unit.NeedId);
-            spawner.Spawn(unit, ticket);
+            spawner.Assign(unit, ticket);
         }
     }
 }

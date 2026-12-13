@@ -64,6 +64,66 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void AllPlannedUnitsDisembarkTogetherWhenTheWaveStarts()
+        {
+            Assert.AreEqual(1, spawner.Disembarked.Count);
+            CollectionAssert.AreEqual(new[] { "1:0", "1:1", "1:2", "1:3" },
+                spawner.Disembarked[0].Select(unit => unit.Id).ToList());
+            CollectionAssert.AreEquivalent(new[] { "drinks", "drinks", "drinks", "food" },
+                spawner.Disembarked[0].Select(unit => unit.NeedId).ToList());
+            Assert.IsEmpty(spawner.Spawned);
+            Assert.IsTrue(buildings.Queues.All(queue => queue.IsClear));
+        }
+
+        [Test]
+        public void GuestsJoinTheirQueueOnlyWhenTheirUnitIsReleased()
+        {
+            arrivals.Tick(1.5);
+
+            Assert.AreEqual(1, spawner.Spawned.Count);
+            Assert.AreEqual(1, buildings.Queues.Sum(queue => queue.Seated + queue.Waiting));
+
+            arrivals.Tick(2.5);
+
+            Assert.AreEqual(4, spawner.Spawned.Count);
+            Assert.AreEqual(1, spawner.Disembarked.Count);
+        }
+
+        [Test]
+        public void UnitOfAnUnservedNeedSendsItsGuestAwayWithoutATicket()
+        {
+            var source = new FakeArrivalSource();
+            var model = new WaveBuildings(new[]
+            {
+                new BuildingService("food", 1, new ServiceRules(2.0, 1.0, 1.0))
+            });
+            var guestSpawner = new FakeSpawner();
+            using (new WaveGuests(source, model, guestSpawner))
+            {
+                var pool = new WaveArrivalUnit(2, 0, "pool");
+                source.Schedule(pool);
+                source.Raise(pool);
+
+                CollectionAssert.AreEqual(new[] { pool }, guestSpawner.Dismissed);
+                Assert.IsEmpty(guestSpawner.Spawned);
+                Assert.IsTrue(model.Queues.All(queue => queue.IsClear));
+            }
+        }
+
+        [Test]
+        public void EmptyScheduleDisembarksNobody()
+        {
+            var source = new FakeArrivalSource();
+            var guestSpawner = new FakeSpawner();
+            using (new WaveGuests(source, buildings, guestSpawner))
+            {
+                source.Schedule();
+
+                Assert.IsEmpty(guestSpawner.Disembarked);
+            }
+        }
+
+        [Test]
         public void QueueTicketsAdvanceSequentiallyAndRetainTheCompletedSeat()
         {
             arrivals.Tick(4.0);
@@ -136,6 +196,7 @@ namespace ResortIsland.Tests
             guests.Dispose();
             arrivals.Tick(4.0);
 
+            Assert.AreEqual(1, spawner.Disembarked.Count);
             Assert.IsEmpty(spawner.Spawned);
             Assert.IsTrue(buildings.Queues.All(queue => queue.IsClear));
         }
@@ -150,14 +211,23 @@ namespace ResortIsland.Tests
         {
             public readonly List<(WaveArrivalUnit Unit, ServiceTicket Ticket)> Spawned =
                 new List<(WaveArrivalUnit, ServiceTicket)>();
+            public readonly List<IReadOnlyList<WaveArrivalUnit>> Disembarked = new List<IReadOnlyList<WaveArrivalUnit>>();
+            public readonly List<WaveArrivalUnit> Dismissed = new List<WaveArrivalUnit>();
 
-            public void Spawn(WaveArrivalUnit unit, ServiceTicket ticket)
+            public void Disembark(IReadOnlyList<WaveArrivalUnit> units) => Disembarked.Add(units);
+
+            public void Assign(WaveArrivalUnit unit, ServiceTicket ticket)
                 => Spawned.Add((unit, ticket));
+
+            public void Dismiss(WaveArrivalUnit unit) => Dismissed.Add(unit);
         }
 
         private sealed class FakeArrivalSource : IWaveArrivalSource
         {
+            public event Action<IReadOnlyList<WaveArrivalUnit>> WaveScheduled;
             public event Action<WaveArrivalUnit> UnitArrived;
+
+            public void Schedule(params WaveArrivalUnit[] units) => WaveScheduled?.Invoke(units);
 
             public void Raise(WaveArrivalUnit unit) => UnitArrived?.Invoke(unit);
         }
