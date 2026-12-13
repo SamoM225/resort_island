@@ -71,6 +71,8 @@ namespace ResortIsland.Waves
 
         public bool Serves(string needId) => CountFor(needId) > 0;
 
+        public BuildingService ServiceFor(string needId, int index = 0) => Building(needId, index);
+
         /// Seats of the index-th building that serves the need.
         public int SeatsOf(string needId, int index = 0) => Building(needId, index).Seats;
 
