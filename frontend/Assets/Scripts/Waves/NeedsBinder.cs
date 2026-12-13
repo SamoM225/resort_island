@@ -16,6 +16,8 @@ namespace ResortIsland.Waves
         private NeedsPresenter presenter;
         private NeedToasts needToasts;
         private WorkerMoveToast workerMoveToast;
+        private IGameState gameState;
+        private SlidePanel slidePanel;
 
         private IEnumerator Start()
         {
@@ -50,13 +52,26 @@ namespace ResortIsland.Waves
             ResortManager resort = FindFirstObjectByType<ResortManager>();
             if (resort != null)
                 workerMoveToast = new WorkerMoveToast(resort, ShowToast);
+
+            slidePanel = panel.GetComponent<SlidePanel>();
+            gameState = waveController.State;
+            if (gameState != null)
+                gameState.Changed += OnGameStateChanged;
         }
 
         private void OnDestroy()
         {
+            if (gameState != null)
+                gameState.Changed -= OnGameStateChanged;
             presenter?.Dispose();
             needToasts?.Dispose();
             workerMoveToast?.Dispose();
+        }
+
+        private void OnGameStateChanged(GameState current)
+        {
+            if (current == GameState.WaveComplete && slidePanel != null)
+                slidePanel.Close();
         }
 
         private static void ShowToast(string text)
