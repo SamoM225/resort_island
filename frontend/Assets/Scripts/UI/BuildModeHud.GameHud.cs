@@ -111,7 +111,9 @@ namespace ResortIsland.UI
         /// While the build menu is open the bar slides away (Animate) and the wave card hides.
         private void SetGameHudForBuildMode(bool building)
         {
-            waveCard.gameObject.SetActive(!building && !waveCardHidden);
+            waveCard.gameObject.SetActive(!building && !waveCardHidden && !WaveTimerHud.Showing);
+            if (GuestNeedsPanel.Instance != null) GuestNeedsPanel.Instance.SetHidden(building);
+            if (WaveTimerHud.Instance != null) WaveTimerHud.Instance.SetHidden(building);
             toast.gameObject.SetActive(false);
             if (building && layoutActions != null)
                 layoutActions.gameObject.SetActive(false);
@@ -121,6 +123,12 @@ namespace ResortIsland.UI
 
         private void RefreshGameHud()
         {
+            // during a wave the wave timer takes the top-left corner and the forecast card is not needed
+            bool waveTimer = WaveTimerHud.Showing;
+            if (statsRow.gameObject.activeSelf == waveTimer) statsRow.gameObject.SetActive(!waveTimer);
+            bool card = !open && !waveCardHidden && !waveTimer;
+            if (waveCard.gameObject.activeSelf != card) waveCard.gameObject.SetActive(card);
+
             if (economy != null)
             {
                 coinsText.text = economy.Coins.ToString("N0");
@@ -159,7 +167,8 @@ namespace ResortIsland.UI
 
         private void ToggleNeeds()
         {
-            if (needsPanel != null) needsPanel.Toggle();
+            if (GuestNeedsPanel.Instance != null) GuestNeedsPanel.Instance.Toggle();
+            else if (needsPanel != null) needsPanel.Toggle();
             else ShowToast("There is no workers panel in this scene");
         }
 
@@ -371,7 +380,7 @@ namespace ResortIsland.UI
         private void ToggleWaveCard()
         {
             waveCardHidden = !waveCardHidden;
-            waveCard.gameObject.SetActive(!waveCardHidden && !open);
+            waveCard.gameObject.SetActive(!waveCardHidden && !open && !WaveTimerHud.Showing);
         }
 
         private void ShowToast(string text)

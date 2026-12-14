@@ -11,6 +11,7 @@ namespace ResortIsland.Waves
     {
         private readonly WaveRating rating;
         private readonly Dictionary<string, List<double>> waits = new Dictionary<string, List<double>>();
+        private readonly Dictionary<string, int> unserved = new Dictionary<string, int>();
 
         public int Wave { get; }
 
@@ -24,8 +25,12 @@ namespace ResortIsland.Waves
 
         public int Units { get; private set; }
 
+        /// <summary>Guests of a wave ended early that were never seated (need id -> count): they rate like the
+        /// worst wait, but pay no coins.</summary>
+        public IReadOnlyDictionary<string, int> Unserved => unserved;
+
         /// <summary>Satisfaction 0-1.</summary>
-        public double SatisfactionRatio => rating.Satisfaction(waits);
+        public double SatisfactionRatio => rating.Satisfaction(RatedWaits());
 
         /// <summary>Satisfaction in percent, as shown on Wave Complete and logged to analytics.</summary>
         public float Satisfaction => (float)(SatisfactionRatio * 100.0);
@@ -54,6 +59,33 @@ namespace ResortIsland.Waves
             }
             needWaits.Add(waitSeconds);
             Units++;
+        }
+
+        public bool Rates(string needId) => rating.HasNeed(needId);
+
+        /// <summary>Guests the wave did not serve because the player ended it early.</summary>
+        public void RecordUnserved(string needId, int count)
+        {
+            if (!rating.HasNeed(needId))
+                throw new ArgumentException($"Need \"{needId}\" is not in the needs config.", nameof(needId));
+            if (count <= 0) return;
+            unserved.TryGetValue(needId, out int already);
+            unserved[needId] = already + count;
+        }
+
+        private IEnumerable<KeyValuePair<string, List<double>>> RatedWaits()
+        {
+            if (unserved.Count == 0) return waits;
+            var all = new Dictionary<string, List<double>>();
+            foreach (KeyValuePair<string, List<double>> need in waits)
+                all[need.Key] = new List<double>(need.Value);
+            foreach (KeyValuePair<string, int> need in unserved)
+            {
+                if (!all.TryGetValue(need.Key, out List<double> list))
+                    all[need.Key] = list = new List<double>();
+                for (int i = 0; i < need.Value; i++) list.Add(rating.WorstWait);
+            }
+            return all;
         }
     }
 }

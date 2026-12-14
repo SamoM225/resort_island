@@ -139,6 +139,13 @@ namespace ResortIsland.Waves
             return false;
         }
 
+        /// Drops every guest in the queue and on the seats (the player ended the wave early).
+        public void Clear()
+        {
+            seated.Clear();
+            waiting.Clear();
+        }
+
         public void Cancel(object identity)
         {
             if (identity == null) return;

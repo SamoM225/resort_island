@@ -29,6 +29,7 @@ namespace ResortIsland.Waves
         private GuestArrivalPresenter guestArrivalPresenter;
         private WaveGuests waveGuests;
         private WaveDrain waveDrain;
+        private WaveEarlyEnd earlyEnd;
         private WaveTicker waveTicker;
         private WaveWaits waveWaits;
         private WaveScoreReport waveScoreReport;
@@ -187,6 +188,18 @@ namespace ResortIsland.Waves
         }
         /// The next wave's forecast again: a zone was bought, so a need or a building was added.
         public void RefreshPlan() => waveForecastPresenter?.Refresh();
+
+        /// A wave is running and the player may end it now (the button on the wave timer).
+        public bool CanEndWaveEarly => earlyEnd != null && earlyEnd.CanEnd;
+
+        /// Ends the running wave at once; guests that were not served count against the rating (WaveEarlyEnd).
+        public bool EndWaveEarly() => earlyEnd != null && earlyEnd.End();
+
+        private void DismissGuests()
+        {
+            foreach (GuestAI guest in trackedGuests)
+                if (guest != null) guest.Leave();
+        }
 
         // The wave model follows the resort: its buildings serve the needs, the zones the player bought add
         // needs (WR9: no building, no demand) and second buildings of a need add seats.
@@ -374,6 +387,8 @@ namespace ResortIsland.Waves
             waveScoreReport = new WaveScoreReport(stateMachine, waveWaits, new WaveResultReporter(client, new AnonymousPlayerAuth(client, new PlayerPrefsTokenStore())));
             waveDrain = new WaveDrain(stateMachine, stateMachine, Arrivals, () => BuildingQueues,
                 () => trackedGuests.All(guest => guest == null || guest.State == GuestState.Leaving));
+            earlyEnd = new WaveEarlyEnd(stateMachine, stateMachine, () => Arrivals.Current, () => waveWaits.Current,
+                Buildings, DismissGuests);
         }
     }
 }

@@ -90,6 +90,36 @@ namespace ResortIsland.Tests
             Assert.AreEqual(1, targetOccupancy.Occupancy);
         }
 
+        [Test]
+        public void MoveWorker_GoesOnlyToABuildingWithoutAWorker()
+        {
+            PlacedBuilding first = CreateBuilding();
+            PlacedBuilding second = CreateBuilding();
+            PlacedBuilding empty = CreateBuilding();
+            WorkerAI mover = CreateWorker();
+            WorkerAI other = CreateWorker();
+            Assert.IsTrue(mover.Assign(first, Vector3Int.zero));
+            Assert.IsTrue(other.Assign(second, Vector3Int.zero));
+            ResortManager resort = CreateResortWithWorkerAndBuildings(mover, first, second, empty);
+            AddToFieldList(resort, "workers", other.gameObject);
+            // the slot search reads where the other worker stands, so the resort needs its grid
+            typeof(ResortManager).GetField("grid", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(resort, resort.gameObject.AddComponent<Grid>());
+            var moved = new List<string>();
+            resort.Moved += need => moved.Add(need);
+
+            Assert.IsFalse(resort.MoveWorker(mover, second), "the second building has a worker");
+            Assert.IsFalse(resort.MoveWorker(mover, first), "already there");
+            Assert.AreSame(first, mover.AssignedBuilding);
+
+            Assert.IsTrue(resort.MoveWorker(mover, empty), "a dragged worker does not have to be selected");
+            Assert.AreSame(empty, mover.AssignedBuilding);
+            Assert.AreSame(mover, resort.WorkerAt(empty));
+            Assert.IsNull(resort.WorkerAt(first));
+            Assert.AreEqual(2, resort.WorkerCount);
+            Assert.AreEqual(1, moved.Count);
+        }
+
         private PlacedBuilding CreateBuilding()
         {
             GameObject gameObject = new GameObject("Building");
