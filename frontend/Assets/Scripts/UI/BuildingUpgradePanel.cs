@@ -44,6 +44,7 @@ namespace ResortIsland.UI
 
         private void Start()
         {
+            ResortIsland.Tutorial.TutorialBlockers.Register(this, () => open);
             upgrades = FindFirstObjectByType<BuildingUpgradeService>();
             placer = FindFirstObjectByType<BuildingPlacer>();
             buildHud = FindFirstObjectByType<BuildModeHud>();

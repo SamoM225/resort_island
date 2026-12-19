@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using ResortIsland.Backend;
 using ResortIsland.Config;
+using ResortIsland.Tutorial;
 using ResortIsland.Waves;
 
 namespace ResortIsland.UI
@@ -89,6 +90,41 @@ namespace ResortIsland.UI
             BuildToast(parent);
             BuildLayoutActions(parent);
             BuildLayoutDialog(parent);
+            RegisterTutorialTargets();
+        }
+
+        // what the tutorial steps point at (TutorialSteps.json "target")
+        private void RegisterTutorialTargets()
+        {
+            // the icons and the + stick out of the pills, so the frame goes round them too
+            TutorialTargets.Register(TutorialTargets.Coins, StatParts(coinsText));
+            var stats = new List<RectTransform>();
+            stats.AddRange(StatParts(energyText));
+            stats.AddRange(StatParts(valueText));
+            stats.AddRange(StatParts(gemsText));
+            TutorialTargets.Register(TutorialTargets.OtherStats, stats.ToArray());
+            TutorialTargets.Register(TutorialTargets.Forecast, waveCard, () => { if (waveCardHidden) ToggleWaveCard(); });
+            TutorialTargets.Register(TutorialTargets.Build, (RectTransform)mainBar.Find("Build"));
+            // the step asks the player to open the panel, so it starts closed
+            TutorialTargets.Register(TutorialTargets.Workers, (RectTransform)mainBar.Find("Workers"),
+                () => { if (GuestNeedsPanel.Instance != null) GuestNeedsPanel.Instance.SetOpen(false); });
+            TutorialTargets.Register(TutorialTargets.StartWave, (RectTransform)mainBar.Find("Start Wave"));
+
+            // the tutorial waits while the build menu or the layout actions cover the game
+            TutorialBlockers.Register(this, () => open ||
+                (layoutActions != null && layoutActions.gameObject.activeInHierarchy) ||
+                (layoutDialog != null && layoutDialog.gameObject.activeInHierarchy));
+        }
+
+        // a stat pill with its icon and + button (NewStat); the pill comes first
+        private static RectTransform[] StatParts(TMP_Text value)
+        {
+            var parts = new List<RectTransform>();
+            if (value == null || !(value.transform.parent is RectTransform pill)) return parts.ToArray();
+            parts.Add(pill);
+            foreach (string part in new[] { "Icon", "Add" })
+                if (pill.Find(part) is RectTransform rect) parts.Add(rect);
+            return parts.ToArray();
         }
 
         /// Start Wave and the forecast move from the old scene UI here; the Workers button replaces the old

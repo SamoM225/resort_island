@@ -33,6 +33,8 @@ namespace ResortIsland.Save
         /// </summary>
         public bool backupCheckPending;
         public List<WaveRecordSave> waveHistory = new List<WaveRecordSave>();
+        /// <summary>Tutorial steps done or skipped; older saves load with none (see TutorialRunner).</summary>
+        public TutorialSaveData tutorial = new TutorialSaveData();
 
         public static SaveData CreateNew(PlayerEconomyConfig config)
         {
@@ -66,6 +68,12 @@ namespace ResortIsland.Save
                 wave = new WaveSaveData();
             if (waveHistory == null)
                 waveHistory = new List<WaveRecordSave>();
+            if (tutorial == null)
+                tutorial = new TutorialSaveData();
+            if (tutorial.completed == null)
+                tutorial.completed = new List<string>();
+            if (tutorial.skipped == null)
+                tutorial.skipped = new List<string>();
             wave.nextWave = Mathf.Max(1, wave.nextWave);
             if (string.IsNullOrEmpty(wave.state))
                 wave.state = WaveSaveData.AwaitingWave;
@@ -91,6 +99,17 @@ namespace ResortIsland.Save
         public Dictionary<string, List<double>> unclaimedWaits;
         /// <summary>Guests of the unclaimed wave that were never served because it was ended early (need id -> count).</summary>
         public Dictionary<string, int> unclaimedUnserved;
+    }
+
+    [Serializable]
+    public class TutorialSaveData
+    {
+        /// <summary>Ids of the steps the player finished.</summary>
+        public List<string> completed = new List<string>();
+        /// <summary>Ids of the steps whose waves passed before they were finished (e.g. an older save).</summary>
+        public List<string> skipped = new List<string>();
+        /// <summary>Every step is done or skipped: the tutorial never runs again.</summary>
+        public bool finished;
     }
 
     [Serializable]

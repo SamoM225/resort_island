@@ -53,6 +53,7 @@ namespace ResortIsland.UI
 
         private void Awake()
         {
+            ResortIsland.Tutorial.TutorialBlockers.Register(this, () => IsOpen);
             skin = Resources.Load<BuildMenuSkin>("BuildMenuSkin");
             Build();
             root.gameObject.SetActive(false);

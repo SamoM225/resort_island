@@ -3,6 +3,7 @@ using UnityEngine;
 using ResortIsland.Backend;
 using ResortIsland.Config;
 using ResortIsland.Resort;
+using ResortIsland.Tutorial;
 using ResortIsland.UI;
 
 namespace ResortIsland.Waves
@@ -44,6 +45,7 @@ namespace ResortIsland.Waves
             ResortManager resortManager = FindFirstObjectByType<ResortManager>();
             GuestNeedsPanel view = GuestNeedsPanel.Create(resortManager, waveController);
             WaveTimerHud.Create(waveController);
+            TutorialController.Create(waveController, resortManager);
 
             INeedStates states = waveController.NeedStates != null ? new NeedStatesSource(waveController.NeedStates) : null;
 
