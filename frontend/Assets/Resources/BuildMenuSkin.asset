@@ -40,3 +40,42 @@ MonoBehaviour:
   energyIcon: {fileID: 21300000, guid: b0f2381097915f96910b2c9d02bbb7d5, type: 3}
   crownIcon: {fileID: 21300000, guid: 8ff1ffc746535227918ae3aae8ea01da, type: 3}
   gemIcon: {fileID: 21300000, guid: 1af66345753956c08704accfe3ecc271, type: 3}
+  stopwatchIcon: {fileID: 21300000, guid: 34a66e0e44855502a019ddfb49463e50, type: 3}
+  guestFigures:
+  - id: backpacker
+    sprite: {fileID: 1071600262670505409, guid: 61688ce3f8c6561581ebce1e94fcd3a4, type: 3}
+    figure: {x: 117, y: 20, z: 164, w: 123}
+  - id: grandpa
+    sprite: {fileID: 920691945731052929, guid: 9e472e5ae11f571ebcdf6c1aba2533bc, type: 3}
+    figure: {x: 118, y: 21, z: 157, w: 122}
+  - id: striped
+    sprite: {fileID: 110671708557464965, guid: 88a6a203d42f53e9b3da61bf8e20a1c8, type: 3}
+    figure: {x: 117, y: 19, z: 157, w: 125}
+  - id: sunhat
+    sprite: {fileID: 745679511681930679, guid: 9a7c960eddfd5a6dac23caa4719d5d0e, type: 3}
+    figure: {x: 113, y: 17, z: 162, w: 126}
+  - id: swimmer
+    sprite: {fileID: 664583346172843368, guid: 77e1279d42795a52b42eec6870b3b756, type: 3}
+    figure: {x: 117, y: 18, z: 157, w: 127}
+  - id: tourist
+    sprite: {fileID: 29720911458035012, guid: d0b281b4c2df504a8cbfc0918463cba5, type: 3}
+    figure: {x: 117, y: 20, z: 170, w: 122}
+  workerFigures:
+  - id: 
+    sprite: {fileID: 719018938711229726, guid: 744d10b9b34a59e68dc83a0542226eb1, type: 3}
+    figure: {x: 117, y: 14, z: 157, w: 116}
+  - id: reception
+    sprite: {fileID: 544209516842808777, guid: 28514df58c6259a39cc0c197a328c960, type: 3}
+    figure: {x: 118, y: 14, z: 157, w: 116}
+  - id: restaurant
+    sprite: {fileID: 912755386536813890, guid: ad44044f5f0453158c4def05da1d43fb, type: 3}
+    figure: {x: 117, y: 13, z: 157, w: 133}
+  - id: beachbar
+    sprite: {fileID: 3953971097658843, guid: e91d4fcb98eb5528b92756d712081b77, type: 3}
+    figure: {x: 115, y: 14, z: 157, w: 114}
+  - id: pool
+    sprite: {fileID: 441346735345194473, guid: 84044792228a5d6f835ac7c4972330e9, type: 3}
+    figure: {x: 117, y: 16, z: 162, w: 118}
+  - id: bungalows
+    sprite: {fileID: 991194140964140395, guid: 169945e2a85b522e8d0394e00c422191, type: 3}
+    figure: {x: 116, y: 14, z: 157, w: 123}

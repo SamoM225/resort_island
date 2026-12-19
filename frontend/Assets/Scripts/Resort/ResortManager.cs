@@ -1049,25 +1049,50 @@ namespace ResortIsland.Resort
             return false;
         }
 
-        /// A tap on a free building moves the currently selected worker there.
-        public bool ReassignSelectedWorker(PlacedBuilding target)
+        /// The worker assigned to the building, null when it has none.
+        public WorkerAI WorkerAt(PlacedBuilding building)
         {
-            if (target == null || !buildings.Contains(target) || SelectedWorker == null ||
-                SelectedWorker.IsOnBreak)
-                return false;
+            if (building == null) return null;
             foreach (GameObject workerObject in workers)
             {
                 if (workerObject == null) continue;
-                WorkerAI assignedWorker = workerObject.GetComponent<WorkerAI>();
-                if (assignedWorker != null && assignedWorker.AssignedBuilding == target)
-                    return false;
+                WorkerAI worker = workerObject.GetComponent<WorkerAI>();
+                if (worker != null && worker.AssignedBuilding == building) return worker;
             }
+            return null;
+        }
 
-            WorkerAI selectedWorker = SelectedWorker;
-            if (!selectedWorker.Assign(target, FindWorkerSlot(target, selectedWorker)))
+        public int WorkerCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (GameObject workerObject in workers)
+                    if (workerObject != null) count++;
+                return count;
+            }
+        }
+
+        /// A tap on a free building moves the currently selected worker there.
+        public bool ReassignSelectedWorker(PlacedBuilding target) => MoveWorker(SelectedWorker, target);
+
+        /// Moves the worker to a building without a worker. The worker appears next to it at once
+        /// (no walk), so the building is staffed from this moment.
+        public bool MoveWorker(WorkerAI worker, PlacedBuilding target)
+        {
+            if (worker == null || target == null || !buildings.Contains(target) || worker.IsOnBreak ||
+                worker.AssignedBuilding == target || WorkerAt(target) != null)
                 return false;
-            selectedWorker.SetSelected(false);
-            SelectedWorker = null;
+
+            Vector3Int slot = FindWorkerSlot(target, worker);
+            if (!worker.Assign(target, slot))
+                return false;
+            worker.PlaceAt(slot);
+            if (SelectedWorker == worker)
+            {
+                worker.SetSelected(false);
+                SelectedWorker = null;
+            }
             Moved?.Invoke(target.Config != null && target.Config.ServedNeed != null ? target.Config.ServedNeed.Id : null);
             return true;
         }

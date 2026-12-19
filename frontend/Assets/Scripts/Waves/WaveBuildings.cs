@@ -119,6 +119,14 @@ namespace ResortIsland.Waves
             return ticket;
         }
 
+        /// Empties every queue and seat (the player ended the wave early).
+        public void ClearQueues()
+        {
+            foreach (List<BuildingService> list in byNeed.Values)
+                foreach (BuildingService building in list)
+                    building.Clear();
+        }
+
         public void Tick(double seconds)
         {
             foreach (List<BuildingService> list in byNeed.Values)

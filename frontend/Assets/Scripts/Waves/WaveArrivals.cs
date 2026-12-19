@@ -32,6 +32,8 @@ namespace ResortIsland.Waves
         public int Arrived => next;
         public bool AllArrived => next == schedule.Count;
         public bool TimerEnded => clock + Tolerance >= Duration;
+        /// Seconds of the arrival timer that have run (Duration at most).
+        public double Elapsed => Math.Min(clock, Duration);
         public double TimeUntilNext => AllArrived ? double.PositiveInfinity : Math.Max(0.0, schedule[next].At - clock);
 
         public void Tick(double seconds)

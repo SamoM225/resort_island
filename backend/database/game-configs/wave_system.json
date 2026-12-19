@@ -1,7 +1,7 @@
 {
-    "version": 1,
+    "version": 2,
     "data": {
-        "wave_timer_s": 90,
+        "wave_timer_s": 60,
         "service_time_s": 12,
         "utilization_staffed": 1.0,
         "utilization_empty": 0.33,

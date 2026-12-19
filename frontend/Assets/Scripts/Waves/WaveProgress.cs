@@ -39,6 +39,11 @@ namespace ResortIsland.Waves
                 data.unclaimedWaits = new Dictionary<string, List<double>>();
                 foreach (KeyValuePair<string, List<double>> need in unclaimed.Waits)
                     data.unclaimedWaits[need.Key] = new List<double>(need.Value);
+                if (unclaimed.Unserved.Count > 0)
+                {
+                    data.unclaimedUnserved = new Dictionary<string, int>();
+                    foreach (KeyValuePair<string, int> need in unclaimed.Unserved) data.unclaimedUnserved[need.Key] = need.Value;
+                }
             }
             return data;
         }
@@ -84,6 +89,9 @@ namespace ResortIsland.Waves
                 foreach (double wait in need.Value)
                     if (wait >= 0 && !double.IsNaN(wait)) score.RecordWait(need.Key, wait);
             }
+            if (saved.unclaimedUnserved != null)
+                foreach (KeyValuePair<string, int> need in saved.unclaimedUnserved)
+                    if (rating.HasNeed(need.Key)) score.RecordUnserved(need.Key, need.Value);
             return score;
         }
     }

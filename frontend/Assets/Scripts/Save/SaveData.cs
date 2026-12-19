@@ -89,6 +89,8 @@ namespace ResortIsland.Save
         public string state = AwaitingWave;
         /// <summary>Waits of a finished wave that was not claimed yet (need id -> seconds), so Wave Complete can show it again.</summary>
         public Dictionary<string, List<double>> unclaimedWaits;
+        /// <summary>Guests of the unclaimed wave that were never served because it was ended early (need id -> count).</summary>
+        public Dictionary<string, int> unclaimedUnserved;
     }
 
     [Serializable]

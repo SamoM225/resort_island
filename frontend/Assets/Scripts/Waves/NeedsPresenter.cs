@@ -62,7 +62,8 @@ namespace ResortIsland.Waves
                         progress.Served(need.NeedId),
                         need.Units,
                         progress.Queue(need.NeedId),
-                        needState));
+                        needState,
+                        need.NeedId));
                 }
             }
             view.Show(rows);
