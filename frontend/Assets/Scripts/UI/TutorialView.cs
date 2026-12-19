@@ -8,9 +8,10 @@ using static ResortIsland.UI.GuestNeedsKit;
 namespace ResortIsland.UI
 {
     /// The tutorial card: title, text and a button, beside the element the step points at. The element gets a
-    /// pulsing frame; everything else is dimmed ("dim": false only drops the shade) and takes no taps. Taps on
-    /// the element go through only on a task step (press Workers, drag a worker, Start Wave); on a step that
-    /// just explains it, only the card's button works. Same canvas size and look as the Guest needs panel.
+    /// pulsing frame and an arrow from the card; everything else is dimmed ("dim": false only drops the shade)
+    /// and takes no taps. Taps on the element go through only on a task step (press Workers, drag a worker,
+    /// Start Wave); on a step that just explains it, only the card's button works. Same canvas size and look
+    /// as the Guest needs panel.
     public sealed class TutorialView : MonoBehaviour, ITutorialView
     {
         private const float CardWidth = 300f;
@@ -19,6 +20,8 @@ namespace ResortIsland.UI
         private const float FramePadding = 7f;
         private const float FrameRadius = 11f;
         private const float FrameWidth = 3f;
+        private const float ArrowSize = 36f;
+        private const float ArrowGap = 56f; // free space between the card and the target, the arrow sits in it
         private const int ShapeDetail = 4; // the shapes are drawn at 4x, like GuestNeedsKit
         private const float TapGuard = 0.35f;
         private static readonly Color Dim = new Color(0.05f, 0.08f, 0.12f, 0.45f);
@@ -32,6 +35,7 @@ namespace ResortIsland.UI
         private RectTransform holeBlock;
         private RectTransform frame;
         private Image frameImage;
+        private RectTransform arrow;
         private RectTransform holeCorners;
         private static Sprite holeSprite;
         private RectTransform card;
@@ -156,11 +160,64 @@ namespace ResortIsland.UI
             Rect holeInSafe = new Rect(hole.x - safe.xMin, hole.y - safe.yMin, hole.width, hole.height);
             Vector2 topLeft = CardPlace(hasTarget, holeInSafe, area.rect.width, area.rect.height, card.sizeDelta.y);
             card.anchoredPosition = new Vector2(topLeft.x + CardWidth * 0.5f, -(topLeft.y + card.sizeDelta.y * 0.5f));
+
+            PlaceArrow(hasTarget, hole, safe);
         }
 
-        // The card goes beside the target, never over it: above a target at the bottom (the bar), below a small
-        // one at the top (the stats), else left of it if there is room (the Guest needs panel), else above,
-        // below or right; centred without a target.
+        // The arrow sits between the card and the target and points at the target. It bobs a little, like the
+        // arrow over a free building site. Without room for it (the card is centred) it is hidden.
+        private void PlaceArrow(bool hasTarget, Rect hole, Rect safe)
+        {
+            arrow.gameObject.SetActive(false);
+            if (!hasTarget) return;
+
+            // the card in the coordinates of the whole screen (top-left corner, y down)
+            float cardCenterX = card.anchoredPosition.x + safe.xMin;
+            float cardCenterY = -card.anchoredPosition.y + safe.yMin;
+            Rect cardRect = new Rect(cardCenterX - CardWidth * 0.5f, cardCenterY - card.sizeDelta.y * 0.5f,
+                CardWidth, card.sizeDelta.y);
+
+            float bob = Mathf.Sin(Time.unscaledTime * 5f) * 4f;
+            float half = ArrowSize * 0.5f;
+            Vector2 center;
+            float angle;
+            if (cardRect.yMax <= hole.yMin)
+            {
+                // the card is above the target: the arrow points down
+                center = new Vector2(Mathf.Clamp(hole.center.x, cardRect.xMin + half, cardRect.xMax - half), hole.yMin - 8f - half + bob);
+                angle = 180f;
+            }
+            else if (cardRect.yMin >= hole.yMax)
+            {
+                // the card is below the target: the arrow points up
+                center = new Vector2(Mathf.Clamp(hole.center.x, cardRect.xMin + half, cardRect.xMax - half), hole.yMax + 8f + half - bob);
+                angle = 0f;
+            }
+            else if (cardRect.xMax <= hole.xMin)
+            {
+                // the card is left of the target: the arrow points right
+                center = new Vector2(hole.xMin - 8f - half + bob, Mathf.Clamp(hole.center.y, cardRect.yMin + half, cardRect.yMax - half));
+                angle = -90f;
+            }
+            else if (cardRect.xMin >= hole.xMax)
+            {
+                // the card is right of the target: the arrow points left
+                center = new Vector2(hole.xMax + 8f + half - bob, Mathf.Clamp(hole.center.y, cardRect.yMin + half, cardRect.yMax - half));
+                angle = 90f;
+            }
+            else
+            {
+                return;
+            }
+
+            arrow.anchoredPosition = new Vector2(center.x, -center.y);
+            arrow.localRotation = Quaternion.Euler(0f, 0f, angle);
+            arrow.gameObject.SetActive(true);
+        }
+
+        // The card goes beside the target, never over it, with room for the arrow between them: above a target
+        // at the bottom (the bar), below a small one at the top (the stats), else left of it if there is room
+        // (the Guest needs panel), else above, below or right; centred without a target.
         private static Vector2 CardPlace(bool hasTarget, Rect hole, float width, float height, float cardHeight)
         {
             float centredX = Mathf.Max(Margin, (width - CardWidth) * 0.5f);
@@ -168,20 +225,20 @@ namespace ResortIsland.UI
             if (!hasTarget) return new Vector2(centredX, centredY);
 
             float besideX = Mathf.Clamp(hole.center.x - CardWidth * 0.5f, Margin, Mathf.Max(Margin, width - CardWidth - Margin));
-            bool fitsAbove = hole.yMin >= cardHeight + 2f * Margin;
-            bool fitsBelow = height - hole.yMax >= cardHeight + 2f * Margin;
+            bool fitsAbove = hole.yMin >= cardHeight + Margin + ArrowGap;
+            bool fitsBelow = height - hole.yMax >= cardHeight + Margin + ArrowGap;
             // a target at the bottom (the bar) gets the card above it, one at the top (the stats) below it
             if (hole.center.y > height * 2f / 3f && fitsAbove)
-                return new Vector2(besideX, hole.yMin - Margin - cardHeight);
+                return new Vector2(besideX, hole.yMin - ArrowGap - cardHeight);
             if (hole.center.y < height / 3f && hole.height < height / 3f && fitsBelow)
-                return new Vector2(besideX, hole.yMax + Margin);
-            if (hole.xMin >= CardWidth + 2f * Margin)
+                return new Vector2(besideX, hole.yMax + ArrowGap);
+            if (hole.xMin >= CardWidth + 2f * ArrowGap)
                 return new Vector2((hole.xMin - CardWidth) * 0.5f, centredY);
-            if (hole.yMin >= cardHeight + 2f * Margin)
-                return new Vector2(besideX, hole.yMin - Margin - cardHeight);
-            if (height - hole.yMax >= cardHeight + 2f * Margin)
-                return new Vector2(besideX, hole.yMax + Margin);
-            if (width - hole.xMax >= CardWidth + 2f * Margin)
+            if (fitsAbove)
+                return new Vector2(besideX, hole.yMin - ArrowGap - cardHeight);
+            if (fitsBelow)
+                return new Vector2(besideX, hole.yMax + ArrowGap);
+            if (width - hole.xMax >= CardWidth + 2f * ArrowGap)
                 return new Vector2(hole.xMax + (width - hole.xMax - CardWidth) * 0.5f, centredY);
             return new Vector2(centredX, centredY);
         }
@@ -221,15 +278,15 @@ namespace ResortIsland.UI
             float half = size * 0.5f, extent = half - 3f;
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                // signed distance to the rounded rectangle, > 0 outside
-                float qx = Mathf.Abs(x + 0.5f - half) - (extent - radius);
-                float qy = Mathf.Abs(y + 0.5f - half) - (extent - radius);
-                float outside = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude;
-                float d = outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
-                pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f + d));
-            }
+                for (int x = 0; x < size; x++)
+                {
+                    // signed distance to the rounded rectangle, > 0 outside
+                    float qx = Mathf.Abs(x + 0.5f - half) - (extent - radius);
+                    float qy = Mathf.Abs(y + 0.5f - half) - (extent - radius);
+                    float outside = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude;
+                    float d = outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f + d));
+                }
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Bilinear,
@@ -293,6 +350,17 @@ namespace ResortIsland.UI
 
             frame = At("Frame", full, 0f, 0f, 0f, 0f);
             frameImage = Shape(frame, new Color(1f, 1f, 1f, 0f), Glow, FrameRadius, FrameWidth);
+
+            // the arrow from the card to the target (the same glyph as the arrow over a free building site)
+            arrow = NewRect("Arrow", full);
+            arrow.anchorMin = arrow.anchorMax = new Vector2(0f, 1f);
+            arrow.pivot = new Vector2(0.5f, 0.5f);
+            arrow.sizeDelta = new Vector2(ArrowSize, ArrowSize);
+            Image arrowImage = arrow.gameObject.AddComponent<Image>();
+            arrowImage.sprite = UiShapes.Glyph(UiGlyph.ArrowUp);
+            arrowImage.color = Glow;
+            arrowImage.raycastTarget = false;
+            arrow.gameObject.SetActive(false);
 
             card = NewRect("Card", area);
             card.anchorMin = card.anchorMax = new Vector2(0f, 1f);
