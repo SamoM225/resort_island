@@ -4,6 +4,7 @@ using ResortIsland.Backend;
 using ResortIsland.Characters;
 using ResortIsland.Config;
 using ResortIsland.Resort;
+using ResortIsland.Tutorial;
 using ResortIsland.Waves;
 using TMPro;
 using UnityEngine;
@@ -88,8 +89,10 @@ namespace ResortIsland.UI
 
         public void SetOpen(bool value)
         {
+            bool opened = value && !open;
             open = value;
             if (!open) CancelDrag();
+            if (opened) TutorialController.Signal(TutorialController.WorkersOpened);
         }
 
         /// Hidden while a full-screen mode (the build menu) is on.
@@ -104,6 +107,7 @@ namespace ResortIsland.UI
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            if (slider != null) TutorialTargets.Unregister(TutorialTargets.GuestNeedsPanel, slider.Find("Body") as RectTransform);
             if (waves != null && waves.State != null) waves.State.Changed -= OnStateChanged;
             if (canvas != null) Destroy(canvas.gameObject);
         }
@@ -366,6 +370,7 @@ namespace ResortIsland.UI
             Shape(At("Shadow", slider, 0f, 4f, PanelWidth, PanelHeight), Ink, Ink, 16f, 0f);
             RectTransform body = At("Body", slider, 0f, 0f, PanelWidth, PanelHeight);
             Shape(body, Cream, Ink, 16f, 3f, true);
+            TutorialTargets.Register(TutorialTargets.GuestNeedsPanel, body, () => SetOpen(true));
 
             Label(body, "Title", FontWeight.ExtraBold, 20f, Ink, 17f, 16f, 300f).text = "Guest needs";
             subtitle = Label(body, "Subtitle", FontWeight.Bold, 12f, Muted, 17f, 40f, 310f);

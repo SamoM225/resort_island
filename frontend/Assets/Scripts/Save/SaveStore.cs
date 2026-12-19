@@ -22,6 +22,15 @@ namespace ResortIsland.Save
 
         public static SaveStore Shared => shared ?? (shared = new SaveStore(SaveSystem.CreateDefault(), SaveBackup.CreateDefault(), ReloadScene));
 
+        // Play mode in the editor keeps static fields between runs (Enter Play Mode Options without a domain
+        // reload): every run must read the save from disk again, or a deleted save comes back from memory.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ForgetOnPlay()
+        {
+            if (shared != null) shared.retired = true; // the old run's store must not write any more
+            shared = null;
+        }
+
         public SaveData Data { get; private set; }
         public LoadResult LastLoad { get; private set; }
         public bool IsLoaded => Data != null;

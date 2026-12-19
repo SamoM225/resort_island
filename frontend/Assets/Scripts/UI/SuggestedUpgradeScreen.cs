@@ -56,6 +56,7 @@ namespace ResortIsland.UI
 
         private void Start()
         {
+            ResortIsland.Tutorial.TutorialBlockers.Register(this, () => IsOpen);
             waves = GetComponent<WaveController>();
             if (waves == null) waves = FindFirstObjectByType<WaveController>();
             upgrades = FindFirstObjectByType<BuildingUpgradeService>();
