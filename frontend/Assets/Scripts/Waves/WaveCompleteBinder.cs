@@ -9,20 +9,25 @@ namespace ResortIsland.Waves
     public class WaveCompleteBinder : MonoBehaviour
     {
         [SerializeField] private WaveController waveController;
-        [SerializeField] private WaveCompleteView view;
+        [Tooltip("The old scene panel; hidden, the code-built S4 WaveCompleteScreen shows the result now.")]
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("view")] private WaveCompleteView legacyView;
         [SerializeField] private PlayerEconomy economy;
 
+        private WaveCompleteScreen view;
         private WaveCompletePresenter presenter;
         private WaveSummaryPresenter summaryPresenter;
         private WaveEnergyReward energyReward;
 
         private void Start()
         {
-            if (waveController == null || view == null || economy == null)
+            if (waveController == null || economy == null)
             {
                 Debug.LogError("[WaveCompleteBinder] Priraď Wave Controller, View a Player Economy v Inspectore.");
                 return;
             }
+
+            if (legacyView != null) legacyView.gameObject.SetActive(false);
+            view = WaveCompleteScreen.Create(gameObject, waveController);
 
             energyReward = new WaveEnergyReward(waveController.State, () => waveController.Score, economy.RestoreEnergy);
 

@@ -40,6 +40,11 @@ MonoBehaviour:
   energyIcon: {fileID: 21300000, guid: b0f2381097915f96910b2c9d02bbb7d5, type: 3}
   crownIcon: {fileID: 21300000, guid: 8ff1ffc746535227918ae3aae8ea01da, type: 3}
   gemIcon: {fileID: 21300000, guid: 1af66345753956c08704accfe3ecc271, type: 3}
+  starIcon: {fileID: 21300000, guid: 0053648f838f5da0b3554207ed00763b, type: 3}
+  starEmptyIcon: {fileID: 21300000, guid: 7f43293ec9e55410826fb5b9895d9312, type: 3}
+  coinPileIcon: {fileID: 21300000, guid: 0ebb87fe67175d86909bf2c6aac335dd, type: 3}
+  guestsIcon: {fileID: 21300000, guid: 076346d64c324734ab7422ed03e5331a, type: 3}
+  smileIcon: {fileID: 21300000, guid: bf948c3cb23d4d76a579ef5e4f1b0716, type: 3}
   stopwatchIcon: {fileID: 21300000, guid: 34a66e0e44855502a019ddfb49463e50, type: 3}
   guestFigures:
   - id: backpacker
