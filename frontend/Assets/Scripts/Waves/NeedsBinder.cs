@@ -56,6 +56,9 @@ namespace ResortIsland.Waves
 
             if (resortManager != null)
                 workerMoveToast = new WorkerMoveToast(resortManager, ShowToast);
+
+            if (waveController.InterruptedWave is int interrupted)
+                ShowToast(WaveProgress.InterruptedToast(interrupted));
         }
 
         private void OnDestroy()

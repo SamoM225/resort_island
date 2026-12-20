@@ -90,6 +90,38 @@ namespace ResortIsland.Tests
             Assert.AreEqual((5, GameState.AwaitingWave), WaveProgress.Resume(new WaveSaveData { nextWave = 5, state = "WaveComplete" }));
         }
 
+        [TestCase("WaveIncoming", 3, 3)]
+        [TestCase("WaveActive", 3, 3)]
+        [TestCase("WaveResolving", 4, 4)]
+        [TestCase("WaveComplete", 5, 5)]
+        public void InterruptedWave_WaveThatStartsAgain_IsReported(string savedState, int savedWave, int expected)
+        {
+            Assert.AreEqual(expected, WaveProgress.InterruptedWave(new WaveSaveData { nextWave = savedWave, state = savedState }));
+        }
+
+        [TestCase("AwaitingWave")]
+        [TestCase("Upgrade")]
+        [TestCase("not a state")]
+        public void InterruptedWave_NothingLost_IsNull(string savedState)
+        {
+            Assert.IsNull(WaveProgress.InterruptedWave(new WaveSaveData { nextWave = 3, state = savedState }));
+        }
+
+        [Test]
+        public void InterruptedWave_UnclaimedResultOrNoSave_IsNull()
+        {
+            var saved = new WaveSaveData { nextWave = 5, state = "WaveComplete", unclaimedWaits = new Dictionary<string, List<double>> { ["rooms"] = new List<double> { 0 } } };
+
+            Assert.IsNull(WaveProgress.InterruptedWave(saved));
+            Assert.IsNull(WaveProgress.InterruptedWave(null));
+        }
+
+        [Test]
+        public void InterruptedToast_NamesTheWave()
+        {
+            StringAssert.Contains("Wave 3", WaveProgress.InterruptedToast(3));
+        }
+
         [Test]
         public void Resume_NoSave_StartsAtWaveOne()
         {

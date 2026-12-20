@@ -76,6 +76,31 @@ namespace ResortIsland.Waves
             }
         }
 
+        /// <summary>
+        /// The wave the player was in when the game was closed and that starts again from the beginning,
+        /// or null when nothing was lost (waiting for a wave, an unclaimed result, a claimed wave).
+        /// </summary>
+        public static int? InterruptedWave(WaveSaveData saved)
+        {
+            if (saved == null || !Enum.TryParse(saved.state, out GameState state))
+                return null;
+
+            switch (state)
+            {
+                case GameState.WaveIncoming:
+                case GameState.WaveActive:
+                case GameState.WaveResolving:
+                    return Math.Max(1, saved.nextWave);
+                case GameState.WaveComplete:
+                    return saved.unclaimedWaits == null ? Math.Max(1, saved.nextWave) : (int?)null;
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>The toast shown once after the start when the last wave was interrupted.</summary>
+        public static string InterruptedToast(int wave) => $"Wave {wave} was interrupted. Start it again.";
+
         /// <summary>The score of the unclaimed wave, rated again from its waits with the current configs.</summary>
         public static WaveScore RestoreScore(WaveRating rating, WaveSaveData saved)
         {
