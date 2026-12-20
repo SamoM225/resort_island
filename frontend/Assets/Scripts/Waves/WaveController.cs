@@ -53,6 +53,8 @@ namespace ResortIsland.Waves
         public UpgradeStep UpgradeStep { get; } = new UpgradeStep();
         public IWaveResult Result => waveWaits;
         public WaveScore Score => waveWaits?.Current;
+        /// The wave that was interrupted by closing the game and starts again, or null (read after Start).
+        public int? InterruptedWave { get; private set; }
 
         private void Start()
         {
@@ -161,9 +163,11 @@ namespace ResortIsland.Waves
                 {
                     Debug.LogWarning("[WaveController] The unclaimed wave could not be restored, it is played again.");
                     state = GameState.AwaitingWave;
+                    InterruptedWave = nextWave;
                 }
             }
 
+            InterruptedWave ??= WaveProgress.InterruptedWave(saved);
             stateMachine.Restore(nextWave, state);
             if (saved != null && (saved.nextWave != nextWave || saved.state != state.ToString()))
                 Debug.Log($"[WaveController] The game was closed in wave {saved.nextWave} ({saved.state}); going on with wave {nextWave} ({state}).");
