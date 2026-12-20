@@ -1,0 +1,81 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 470df0828ed9e2fa48fc622ae3fd4669, type: 3}
+  m_Name: IslandVegetation
+  m_EditorClassIdentifier: 
+  seed: 4242
+  palms:
+  - tree: {fileID: 531254901437555996, guid: 1dfd566dcb9b90529bc63a7766730953, type: 3}
+    shadow: {fileID: 531254901437555996, guid: 6068ee833d65390e0535cb89d6ddb39f, type: 3}
+  - tree: {fileID: 300605799682671986, guid: 1dfd566dcb9b90529bc63a7766730953, type: 3}
+    shadow: {fileID: 300605799682671986, guid: 6068ee833d65390e0535cb89d6ddb39f, type: 3}
+  - tree: {fileID: 900756679700260200, guid: 1dfd566dcb9b90529bc63a7766730953, type: 3}
+    shadow: {fileID: 900756679700260200, guid: 6068ee833d65390e0535cb89d6ddb39f, type: 3}
+  - tree: {fileID: 159927199562433893, guid: 1dfd566dcb9b90529bc63a7766730953, type: 3}
+    shadow: {fileID: 159927199562433893, guid: 6068ee833d65390e0535cb89d6ddb39f, type: 3}
+  - tree: {fileID: 44646801429185988, guid: f2919a5fff91f3dedc7709099c2a0baf, type: 3}
+    shadow: {fileID: 44646801429185988, guid: 0173c2efbe2d04034bc9179488d9a9b7, type: 3}
+  - tree: {fileID: 284700842522662296, guid: f2919a5fff91f3dedc7709099c2a0baf, type: 3}
+    shadow: {fileID: 284700842522662296, guid: 0173c2efbe2d04034bc9179488d9a9b7, type: 3}
+  - tree: {fileID: 185872107477280059, guid: f2919a5fff91f3dedc7709099c2a0baf, type: 3}
+    shadow: {fileID: 185872107477280059, guid: 0173c2efbe2d04034bc9179488d9a9b7, type: 3}
+  - tree: {fileID: 554687629958223121, guid: f2919a5fff91f3dedc7709099c2a0baf, type: 3}
+    shadow: {fileID: 554687629958223121, guid: 0173c2efbe2d04034bc9179488d9a9b7, type: 3}
+  trees:
+  - tree: {fileID: 1063530726649333039, guid: 1f2e2f276c1b8a4dc48ce3dfc32d2777, type: 3}
+    shadow: {fileID: 1063530726649333039, guid: 1fd8f2963ed98117ec53c9f223a829e0, type: 3}
+  - tree: {fileID: 819311919792321830, guid: 1f2e2f276c1b8a4dc48ce3dfc32d2777, type: 3}
+    shadow: {fileID: 819311919792321830, guid: 1fd8f2963ed98117ec53c9f223a829e0, type: 3}
+  - tree: {fileID: 554418031980934484, guid: 1f2e2f276c1b8a4dc48ce3dfc32d2777, type: 3}
+    shadow: {fileID: 554418031980934484, guid: 1fd8f2963ed98117ec53c9f223a829e0, type: 3}
+  - tree: {fileID: 1140223246849275358, guid: 1f2e2f276c1b8a4dc48ce3dfc32d2777, type: 3}
+    shadow: {fileID: 1140223246849275358, guid: 1fd8f2963ed98117ec53c9f223a829e0, type: 3}
+  - tree: {fileID: 948420674620999123, guid: 6bfc9299797418a7e672ebcefcf931b2, type: 3}
+    shadow: {fileID: 948420674620999123, guid: d3eec9d83da6937554bf47b90fa3b972, type: 3}
+  - tree: {fileID: 650090516445386134, guid: 6bfc9299797418a7e672ebcefcf931b2, type: 3}
+    shadow: {fileID: 650090516445386134, guid: d3eec9d83da6937554bf47b90fa3b972, type: 3}
+  - tree: {fileID: 1049900480679429533, guid: 6bfc9299797418a7e672ebcefcf931b2, type: 3}
+    shadow: {fileID: 1049900480679429533, guid: d3eec9d83da6937554bf47b90fa3b972, type: 3}
+  - tree: {fileID: 228536606540531084, guid: 6bfc9299797418a7e672ebcefcf931b2, type: 3}
+    shadow: {fileID: 228536606540531084, guid: d3eec9d83da6937554bf47b90fa3b972, type: 3}
+  bushes:
+  - tree: {fileID: 923260976940774823, guid: 0a47a5401c8a6e40ba93abc5acc8ddaa, type: 3}
+    shadow: {fileID: 923260976940774823, guid: a3dc2a9498a3904c244ec9b80e45fd1d, type: 3}
+  - tree: {fileID: 742497000188597649, guid: 0a47a5401c8a6e40ba93abc5acc8ddaa, type: 3}
+    shadow: {fileID: 742497000188597649, guid: a3dc2a9498a3904c244ec9b80e45fd1d, type: 3}
+  - tree: {fileID: 397023879555159414, guid: 0a47a5401c8a6e40ba93abc5acc8ddaa, type: 3}
+    shadow: {fileID: 397023879555159414, guid: a3dc2a9498a3904c244ec9b80e45fd1d, type: 3}
+  - tree: {fileID: 410498836732134849, guid: 0a47a5401c8a6e40ba93abc5acc8ddaa, type: 3}
+    shadow: {fileID: 410498836732134849, guid: a3dc2a9498a3904c244ec9b80e45fd1d, type: 3}
+  shadowOpacity: 0.9
+  loungers:
+  - {fileID: 539864783182869997, guid: 4d9dfa2eec925b88ad1d1877a4a65f65, type: 3}
+  - {fileID: 390351285472810420, guid: 4d9dfa2eec925b88ad1d1877a4a65f65, type: 3}
+  - {fileID: 308357162460759344, guid: 4d9dfa2eec925b88ad1d1877a4a65f65, type: 3}
+  - {fileID: 283562892056364339, guid: 4d9dfa2eec925b88ad1d1877a4a65f65, type: 3}
+  rocks:
+  - {fileID: 462341823477282207, guid: 11318085685357d49a7fa333b6096a67, type: 3}
+  - {fileID: 903359204304434509, guid: 11318085685357d49a7fa333b6096a67, type: 3}
+  - {fileID: 868255108444956147, guid: 11318085685357d49a7fa333b6096a67, type: 3}
+  - {fileID: 415656211821798754, guid: 11318085685357d49a7fa333b6096a67, type: 3}
+  torches:
+  - {fileID: 593434642712294881, guid: 9fdacf9504c95ff8bccf7aca3dc96619, type: 3}
+  - {fileID: 102616068754773487, guid: 9fdacf9504c95ff8bccf7aca3dc96619, type: 3}
+  - {fileID: 42234730389382477, guid: 9fdacf9504c95ff8bccf7aca3dc96619, type: 3}
+  - {fileID: 1091854593557456177, guid: 9fdacf9504c95ff8bccf7aca3dc96619, type: 3}
+  helipad: {fileID: 455854531823265037, guid: 620b2b111d9554ad878f6f15500b0804, type: 3}
+  helicopter: {fileID: 466669186491770344, guid: a24dc18612af5e728a2891faedbbdc8d, type: 3}
+  seaplanes:
+  - {fileID: 146695601727739379, guid: 425f24658881591b949ec16640ab9bfe, type: 3}
+  - {fileID: 431649027563562304, guid: 425f24658881591b949ec16640ab9bfe, type: 3}
+  - {fileID: 616310210325980605, guid: 425f24658881591b949ec16640ab9bfe, type: 3}
+  - {fileID: 492905641196590493, guid: 425f24658881591b949ec16640ab9bfe, type: 3}

@@ -37,6 +37,17 @@ namespace ResortIsland.UI
         [SerializeField] private Sprite energyIcon;
         [SerializeField] private Sprite crownIcon;
         [SerializeField] private Sprite gemIcon;
+        [Header("Wave Complete")]
+        [SerializeField] private Sprite starIcon;
+        [SerializeField] private Sprite starEmptyIcon;
+        [SerializeField] private Sprite coinPileIcon;
+        [SerializeField] private Sprite guestsIcon;
+        [SerializeField] private Sprite smileIcon;
+        public Sprite StarIcon => starIcon;
+        public Sprite StarEmptyIcon => starEmptyIcon;
+        public Sprite CoinPileIcon => coinPileIcon;
+        public Sprite GuestsIcon => guestsIcon;
+        public Sprite SmileIcon => smileIcon;
         public Sprite ToolbarPlank => toolbarPlank;
         public Sprite ButtonGrey => buttonGrey;
         public Sprite ButtonRoundGreen => buttonRoundGreen;

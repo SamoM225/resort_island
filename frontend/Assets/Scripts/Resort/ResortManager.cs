@@ -60,6 +60,10 @@ namespace ResortIsland.Resort
         public PathStyleCatalog PathStyles => pathStyles;
         public IReadOnlyList<GameObject> Workers => workers;
         public IslandLayout Layout => layout;
+        public Grid Grid => grid;
+        public IslandGenerator Island => islandGenerator;
+        /// The pier the main path starts from (null when the scene has none).
+        public Pier Pier => pier;
         public event Action<string> Moved;
         /// A building was built on a site, or a zone was unlocked: site markers and menus refresh.
         public event Action SitesChanged;
@@ -178,6 +182,9 @@ namespace ResortIsland.Resort
                 if (plots == null) plots = gameObject.AddComponent<SitePlots>();
                 plots.Init(this);
             }
+            IslandVegetation vegetation = GetComponent<IslandVegetation>();
+            if (vegetation == null) vegetation = gameObject.AddComponent<IslandVegetation>();
+            vegetation.Init(this);
             IsReady = true;
         }
 
@@ -511,6 +518,15 @@ namespace ResortIsland.Resort
                 if (site != null && site.Building != null)
                     entrances.Add(new KeyValuePair<string, Vector3Int>(site.Id, site.Entrance));
             siteRoutes = SiteRoutes.Plan(entrances, hubCells, IsRouteGround);
+        }
+
+        /// Cells the predefined paths use now or later: the hub (plaza and main path from the pier) and the planned
+        /// path of every site, built or not. Empty until the paths are ready.
+        public IEnumerable<Vector3Int> PlannedPathCells()
+        {
+            foreach (Vector3Int cell in hubCells) yield return cell;
+            if (siteRoutes == null) yield break;
+            foreach (Vector3Int cell in siteRoutes.AllCells()) yield return cell;
         }
 
         // land a planned path may cross: free land outside the lots (built buildings stand on lots)
