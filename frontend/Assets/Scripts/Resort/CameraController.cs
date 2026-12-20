@@ -32,6 +32,15 @@ namespace ResortIsland.Resort
         private Rect bounds;
         private bool boundsReady;
 
+        /// The view is designed for 16:9; a narrower screen (a 4:3 tablet) zooms out so the island is as wide.
+        private const float DesignAspect = 16f / 9f;
+        /// Seconds the view takes to follow a panel sliding in or out.
+        private const float InsetSeconds = 0.25f;
+
+        private float designSize;
+        private float fittedAspect;
+        private Vector3 insetOffset;
+
         private bool pressCanPan;
         private bool panning;
         private int panButton = -1;
@@ -51,6 +60,7 @@ namespace ResortIsland.Resort
         private void Awake()
         {
             cam = GetComponent<Camera>();
+            designSize = cam != null ? cam.orthographicSize : 0f;
         }
 
         private void Start()
@@ -64,6 +74,8 @@ namespace ResortIsland.Resort
         {
             if (!cam.orthographic) return;
             if (!boundsReady) boundsReady = TryComputeBounds();
+            transform.position -= insetOffset;
+            FitAspect();
 
             if (Input.touchCount >= 2) UpdatePinch();
             else
@@ -74,7 +86,35 @@ namespace ResortIsland.Resort
             }
             UpdateKeys();
             Clamp();
+            ApplyInset();
         }
+
+        /// Zoom for the screen shape: only when the aspect changes, so the player's own zoom stays.
+        private void FitAspect()
+        {
+            float aspect = cam.aspect;
+            if (designSize <= 0f || aspect <= 0f || Mathf.Approximately(aspect, fittedAspect)) return;
+            fittedAspect = aspect;
+            cam.orthographicSize = Mathf.Clamp(FittedSize(designSize, aspect), minZoom, maxZoom);
+        }
+
+        /// The orthographic size that shows as much island width as the design size does at 16:9.
+        public static float FittedSize(float designSize, float aspect)
+            => aspect > 0f && aspect < DesignAspect ? designSize * DesignAspect / aspect : designSize;
+
+        /// A panel covering the right part of the screen moves the view right by half of it, so the
+        /// island sits in the middle of what is still visible. Input and clamping work without it.
+        private void ApplyInset()
+        {
+            float viewWidth = 2f * cam.orthographicSize * cam.aspect;
+            Vector3 target = new Vector3(InsetShift(ViewInsets.Right, viewWidth), 0f, 0f);
+            float step = viewWidth * Time.unscaledDeltaTime / InsetSeconds;
+            insetOffset = Vector3.MoveTowards(insetOffset, target, step);
+            transform.position += insetOffset;
+        }
+
+        /// World units the view moves right when the share covered from the right of a view this wide.
+        public static float InsetShift(float coveredRight, float viewWidth) => Mathf.Clamp01(coveredRight) * viewWidth * 0.5f;
 
         // ---- dragging -----------------------------------------------------------------------------
 

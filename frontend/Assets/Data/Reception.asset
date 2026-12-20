@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Reception
   m_EditorClassIdentifier: Assembly-CSharp::ResortIsland.Config.BuildingConfig
   id: reception
-  displayName: Recepcia
+  displayName: Reception
   servedNeed: {fileID: 11400000, guid: 1a29d538c6b47314fa8245eba5b7b640, type: 2}
   footprint: {x: 3, y: 3}
   preferShore: 0
