@@ -106,7 +106,11 @@ namespace ResortIsland.UI
 
         private void OnDestroy()
         {
-            if (Instance == this) Instance = null;
+            if (Instance == this)
+            {
+                Instance = null;
+                ResortIsland.Resort.ViewInsets.Right = 0f;
+            }
             if (slider != null) TutorialTargets.Unregister(TutorialTargets.GuestNeedsPanel, slider.Find("Body") as RectTransform);
             if (waves != null && waves.State != null) waves.State.Changed -= OnStateChanged;
             if (canvas != null) Destroy(canvas.gameObject);
@@ -121,6 +125,7 @@ namespace ResortIsland.UI
             if (!visible)
             {
                 OpenAmount = 0f;
+                ResortIsland.Resort.ViewInsets.Right = 0f;
                 return;
             }
 
@@ -130,6 +135,8 @@ namespace ResortIsland.UI
             OpenAmount = 1f - eased;
             slider.anchoredPosition = new Vector2(-RightMargin + eased * (PanelWidth + RightMargin), -TopMargin);
             chevron.localEulerAngles = new Vector3(0f, 0f, open ? 0f : 180f);
+            float canvasWidth = canvasRect != null ? canvasRect.rect.width : 0f;
+            ResortIsland.Resort.ViewInsets.Right = canvasWidth > 0f ? Mathf.Clamp01(CoveredWidth / canvasWidth) : 0f;
 
             refreshTimer -= Time.unscaledDeltaTime;
             if (refreshTimer <= 0f)
@@ -195,7 +202,7 @@ namespace ResortIsland.UI
                 if (row != null && row.NeedId != null) trend.Sample(row.NeedId, now, row.Queue);
 
             GuestNeedsSummary summary = GuestNeedsModel.Build(buildings, waveRows, running, resort.WorkerCount,
-                EmptySpeed(), trend.Growth);
+                EmptySpeed(), trend.Growth, NextWaveGuests());
 
             subtitle.text = summary.Subtitle;
             badgeText.text = summary.Badge;
@@ -270,6 +277,14 @@ namespace ResortIsland.UI
         private static void Toast(string text)
         {
             if (ToastView.Instance != null) ToastView.Instance.Show(text);
+        }
+
+        /// Guests of the next wave from its plan, the same number the forecast card shows; -1 when unknown.
+        private int NextWaveGuests()
+        {
+            if (waves == null || waves.Planner == null || waves.State == null) return -1;
+            WavePlan plan = waves.Planner.Plan(waves.State.NextWave);
+            return plan != null ? plan.Guests : -1;
         }
 
         internal void SlotTapped(PlacedBuilding building)

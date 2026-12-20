@@ -75,7 +75,8 @@ namespace ResortIsland.Waves
             bool waveRunning,
             int workers,
             double emptySpeed,
-            Func<string, int> growth = null)
+            Func<string, int> growth = null,
+            int nextWaveGuests = -1)
         {
             buildings = buildings ?? Array.Empty<NeedBuilding>();
             var waveByNeed = new Dictionary<string, NeedRowState>();
@@ -118,7 +119,7 @@ namespace ResortIsland.Waves
             return new GuestNeedsSummary
             {
                 Rows = rows,
-                Subtitle = Subtitle(rows, waveRunning),
+                Subtitle = Subtitle(rows, waveRunning, nextWaveGuests),
                 Badge = $"{Math.Max(0, workers)} / {buildings.Count(building => building != null)}",
                 Attention = rows.Any(row => row.Warning || (row.EmptyBuilding >= 0 && row.Waiting > 0))
             };
@@ -173,7 +174,9 @@ namespace ResortIsland.Waves
             return $"{Math.Round(ratio * 100)}% speed";
         }
 
-        public static string Subtitle(IReadOnlyList<GuestNeedRow> rows, bool waveRunning)
+        /// <param name="nextWaveGuests">Guests of the next wave (WavePlan.Guests), as the forecast card shows them;
+        /// below 0 when unknown, then the wave's needs are counted instead.</param>
+        public static string Subtitle(IReadOnlyList<GuestNeedRow> rows, bool waveRunning, int nextWaveGuests = -1)
         {
             rows = rows ?? Array.Empty<GuestNeedRow>();
             GuestNeedRow needsWorker = rows.Where(row => row.EmptyBuilding >= 0)
@@ -184,7 +187,7 @@ namespace ResortIsland.Waves
 
             if (!waveRunning)
             {
-                int guests = rows.Sum(row => row.Total);
+                int guests = nextWaveGuests >= 0 ? nextWaveGuests : rows.Sum(row => row.Total);
                 return (guests > 0 ? $"Next wave: {guests} {Plural(guests, "guest")}" : "No wave planned") + hint;
             }
 

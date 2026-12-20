@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Pool
   m_EditorClassIdentifier: Assembly-CSharp::ResortIsland.Config.BuildingConfig
   id: pool
-  displayName: "Baz\xE9n"
+  displayName: Pool
   servedNeed: {fileID: 11400000, guid: e507293b4bde4182c3d4e5f607182934, type: 2}
   unlockId: pool
   footprint: {x: 3, y: 3}

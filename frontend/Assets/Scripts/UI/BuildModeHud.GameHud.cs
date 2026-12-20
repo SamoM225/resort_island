@@ -49,6 +49,7 @@ namespace ResortIsland.UI
         private Button startWave;
         private Image startWaveImage;
         private Image startWaveShip;
+        private TMP_Text startWaveLabel;
         private bool startWaveReady = true;
         private float barAmount = 1f;
         private RectTransform buildBadge;
@@ -161,8 +162,11 @@ namespace ResortIsland.UI
         {
             // during a wave the wave timer takes the top-left corner and the forecast card is not needed
             bool waveTimer = WaveTimerHud.Showing;
-            if (statsRow.gameObject.activeSelf == waveTimer) statsRow.gameObject.SetActive(!waveTimer);
-            bool card = !open && !waveCardHidden && !waveTimer;
+            // a modal screen (Wave Complete, the final screen) takes the whole screen: its title sits up there
+            bool modal = ModalScreens.Open > 0;
+            bool stats = !waveTimer && !modal;
+            if (statsRow.gameObject.activeSelf != stats) statsRow.gameObject.SetActive(stats);
+            bool card = !open && !waveCardHidden && !waveTimer && !modal;
             if (waveCard.gameObject.activeSelf != card) waveCard.gameObject.SetActive(card);
 
             if (economy != null)
@@ -177,8 +181,10 @@ namespace ResortIsland.UI
             if (ready != startWaveReady)
             {
                 startWaveReady = ready;
-                startWaveImage.color = ready ? Color.white : new Color(0.62f, 0.66f, 0.7f, 1f);
-                startWaveShip.color = ready ? Color.white : new Color(1f, 1f, 1f, 0.55f);
+                // not ready (a wave runs, its result waits): clearly grey, so End wave / Claim is the action
+                startWaveImage.color = ready ? Color.white : new Color(0.45f, 0.47f, 0.5f, 0.85f);
+                startWaveShip.color = ready ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+                if (startWaveLabel != null) startWaveLabel.alpha = ready ? 1f : 0.55f;
             }
 
             int fresh = NewBuildingCount();
@@ -679,7 +685,7 @@ namespace ResortIsland.UI
             startWave.transition = Selectable.Transition.None;
             circle.gameObject.AddComponent<UiPress>();
 
-            TMP_Text text = NewText("Label", item, "Start Wave", 30f, Color.white, TextAlignmentOptions.Bottom);
+            TMP_Text text = startWaveLabel = NewText("Label", item, "Start Wave", 30f, Color.white, TextAlignmentOptions.Bottom);
             Place((RectTransform)text.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(40f, 38f), new Vector2(0.5f, 0f));
             Outlined(text);
         }

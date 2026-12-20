@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Food
   m_EditorClassIdentifier: Assembly-CSharp::ResortIsland.Config.NeedConfig
   id: food
-  displayName: Jedlo
+  displayName: Food

@@ -106,6 +106,17 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void Subtitle_BetweenWaves_CountsTheGuestsOfThePlan()
+        {
+            var buildings = new List<NeedBuilding> { Building("reception", "rooms", true), Building("beachbar", "drinks", true) };
+            var wave = new List<NeedRowState> { Wave("rooms", 0, 8, 0, NeedState.Ok), Wave("drinks", 0, 8, 0, NeedState.Ok) };
+
+            GuestNeedsSummary summary = GuestNeedsModel.Build(buildings, wave, false, 2, 1.0 / 3.0, nextWaveGuests: 12);
+
+            Assert.AreEqual("Next wave: 12 guests", summary.Subtitle, "the same number as the forecast card, not the sum of the needs");
+        }
+
+        [Test]
         public void Attention_IsOffWhenEveryBuildingIsStaffedAndNothingIsStuck()
         {
             var buildings = new List<NeedBuilding> { Building("reception", "rooms", true) };
