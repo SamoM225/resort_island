@@ -12,7 +12,8 @@ namespace ResortIsland.Editor
     /// From the menu (Resort Island → Build Android APK) or the command line:
     ///   Unity -batchmode -quit -projectPath frontend -buildTarget Android
     ///         -executeMethod ResortIsland.Editor.AndroidReleaseBuild.BuildFromCommandLine
-    ///         -version 0.1.0 -out build/ResortIsland-0.1.0.apk
+    ///         -buildVersion 0.1.0 -out build/ResortIsland-0.1.0.apk
+    /// (not "-version": Unity reads that one itself, prints its own version and quits).
     /// A release build (not a Development Build) talks to the production backend (BackendEnvironment).
     /// The version code follows the CI scheme (GameCI, versioning: Semantic): major * 1000000 + minor * 1000 + patch.
     /// Without a keystore in the Player settings the build is signed with the debug key: fine for sideloading,
@@ -30,7 +31,7 @@ namespace ResortIsland.Editor
 
         public static void BuildFromCommandLine()
         {
-            string version = Argument("-version") ?? PlayerSettings.bundleVersion;
+            string version = Argument("-buildVersion") ?? PlayerSettings.bundleVersion;
             string output = Argument("-out") ?? $"build/ResortIsland-{version}.apk";
             BuildReport report = Build(version, output);
             EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);

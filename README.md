@@ -183,7 +183,7 @@ Postup podľa GitFlow (verzia `X.Y.0`, napr. `0.1.0`):
 4. Android build:
    - **v CI** (s Unity licenciou): Actions → CI/CD → Run workflow na `main`. Build spustený samotným pushom beží ešte pred tagom a dostal by verziu `0.0.<počet commitov>`. Po tagu vyjde `X.Y.0`.
    - **lokálne** (bez licencie v CI): v Unity *Resort Island → Build Android APK (release)*, alebo
-     `Unity.exe -batchmode -quit -projectPath frontend -buildTarget Android -executeMethod ResortIsland.Editor.AndroidReleaseBuild.BuildFromCommandLine -version X.Y.0 -out build/ResortIsland-X.Y.0.apk`.
+     `Unity.exe -batchmode -quit -projectPath frontend -buildTarget Android -executeMethod ResortIsland.Editor.AndroidReleaseBuild.BuildFromCommandLine -buildVersion X.Y.0 -out build/ResortIsland-X.Y.0.apk`.
 5. GitHub Release `vX.Y.0` s priloženým `.apk`: `gh release create vX.Y.0 build/ResortIsland-X.Y.0.apk`.
 6. Back-merge `main` → `develop` (PR), aby `develop` mal opravy z release vetvy.
 
