@@ -1,0 +1,268 @@
+# GitFlow pipeline:
+#   pull request → develop / main   backend tests
+#   push develop                    backend tests → image (tag "development") → wait for the dev server
+#   push main (prod)                backend tests → image (tag "production") → wait for the prod server
+#                                   + Android build (aab + apk) stored as a workflow artifact
+# The servers pull the new image themselves (backend/deploy/pull-deploy.sh), CI needs no access to them.
+#   manual run                      backend tests + Android build of the selected branch
+# Required secrets and variables are listed in the root README.
+name: CI/CD
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  DEPLOY_ENVIRONMENT: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+
+jobs:
+  backend-test:
+    name: Backend · tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: resort
+          POSTGRES_PASSWORD: resort
+          POSTGRES_DB: resort_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U resort -d resort_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: resort_test
+      DB_USERNAME: resort
+      DB_PASSWORD: resort
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, intl
+          coverage: none
+
+      - id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - run: cp .env.example .env && php artisan key:generate
+
+      - name: Code style
+        run: vendor/bin/pint --test
+
+      - name: Migrate and seed an empty database with one command
+        run: php artisan migrate:fresh --seed --force
+
+      - name: Tests
+        run: php artisan test --compact
+
+  wave-sim:
+    name: Wave simulation · WR7 + WR8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tests
+        run: python3 -m unittest discover -s tools/wave_sim -v
+
+      - name: Backend configs
+        run: python3 tools/wave_sim/wave_sim.py --configs backend/database/game-configs
+
+      - name: Configs bundled in the game
+        run: python3 tools/wave_sim/wave_sim.py --configs frontend/Assets/Resources/GameConfigs.json
+
+  backend-image:
+    name: Backend · Docker image
+    needs: [backend-test, wave-sim]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.ref.outputs.image }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # The servers run on ARM64 (a home server), CI runners on x86-64: build both.
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-backend
+          tags: |
+            type=sha,format=long
+            type=raw,value=${{ env.DEPLOY_ENVIRONMENT }}
+
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: linux/amd64,linux/arm64
+          build-args: APP_COMMIT=${{ github.sha }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - id: ref
+        name: Pin the image by digest
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-backend@${{ steps.build.outputs.digest }}" >> "$GITHUB_OUTPUT"
+
+  backend-deploy:
+    name: Backend · deploy
+    needs: backend-image
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+      url: ${{ vars.BACKEND_URL }}
+    timeout-minutes: 30
+    env:
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+    steps:
+      # The server pulls the image tagged for its environment every 2 minutes and runs the migrations
+      # (backend/deploy/pull-deploy.sh). This job waits until /version reports the commit of this run.
+      - name: Wait for the server to run this commit
+        run: |
+          if [ -z "$BACKEND_URL" ]; then
+            echo "::error title=Deploy target not configured::GitHub environment '$DEPLOY_ENVIRONMENT' is missing the variable BACKEND_URL. See README → CI/CD."
+            exit 1
+          fi
+          for i in $(seq 1 100); do
+            live=$(curl --silent --max-time 10 "$BACKEND_URL/version" | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p')
+            if [ "$live" = "$GITHUB_SHA" ]; then
+              echo "$BACKEND_URL runs $GITHUB_SHA"
+              exit 0
+            fi
+            echo "[$i] live: ${live:-unknown}, waiting for $GITHUB_SHA"
+            sleep 15
+          done
+          echo "::error title=Deploy not live::$BACKEND_URL still does not run $GITHUB_SHA after 25 minutes. Check 'journalctl -u resort-island-deploy@<env>' on the server."
+          exit 1
+
+      - name: Check the public URL
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$BACKEND_URL/up" > /dev/null
+
+  android-build:
+    name: Android · aab + apk
+    needs: wave-sim
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      # Without a Unity license the build is skipped (the job stays green); build locally instead, see README.
+      - id: license
+        name: Check Unity license
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ] || { [ -z "$UNITY_LICENSE" ] && [ -z "$UNITY_SERIAL" ]; }; then
+            echo "::warning title=Android build skipped::No Unity license. Set secrets UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE (Personal) or UNITY_SERIAL (Pro), or build locally. See README → CI/CD."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.license.outputs.ok == 'true'
+        with:
+          # Semantic versioning derives the version from git tags.
+          fetch-depth: 0
+
+      - uses: jlumbroso/free-disk-space@v1.3.1
+        if: steps.license.outputs.ok == 'true'
+        with:
+          tool-cache: false
+          large-packages: false
+
+      - uses: actions/cache@v4
+        if: steps.license.outputs.ok == 'true'
+        with:
+          path: frontend/Library
+          key: unity-library-android-${{ hashFiles('frontend/Assets/**', 'frontend/Packages/**', 'frontend/ProjectSettings/**') }}
+          restore-keys: unity-library-android-
+
+      # Release build → the game talks to the production backend (BackendEnvironment.cs).
+      - id: aab
+        if: steps.license.outputs.ok == 'true'
+        name: Build aab
+        uses: game-ci/unity-builder@v4
+        with:
+          projectPath: frontend
+          targetPlatform: Android
+          androidExportType: androidAppBundle
+          buildName: ResortIsland
+          buildsPath: build/aab
+          versioning: Semantic
+          androidKeystoreName: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && 'user.keystore' || '' }}
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+
+      - name: Build apk
+        if: steps.license.outputs.ok == 'true'
+        uses: game-ci/unity-builder@v4
+        with:
+          projectPath: frontend
+          targetPlatform: Android
+          androidExportType: androidPackage
+          buildName: ResortIsland
+          buildsPath: build/apk
+          versioning: Semantic
+          androidKeystoreName: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && 'user.keystore' || '' }}
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+
+      - uses: actions/upload-artifact@v4
+        if: steps.license.outputs.ok == 'true'
+        with:
+          name: ResortIsland-android-${{ steps.aab.outputs.buildVersion }}
+          path: |
+            build/aab/Android/*.aab
+            build/apk/Android/*.apk
+          if-no-files-found: error
+          retention-days: 30

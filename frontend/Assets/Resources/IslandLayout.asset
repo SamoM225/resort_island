@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a52296cdb909fe19b4cd75c035e5ffe, type: 3}
+  m_Name: IslandLayout
+  m_EditorClassIdentifier: Assembly-CSharp::ResortIsland.Config.IslandLayout
+  plazaCenter: {x: 0, y: 0, z: 0}
+  plazaRadius: 1
+  zones:
+  - id: lobby
+    displayName: Lobby Square
+    unlockId:
+    afterWave: 0
+    cost: 0
+  - id: sunny_beach
+    displayName: Sunny Beach
+    unlockId:
+    afterWave: 0
+    cost: 0
+  - id: pool_terrace
+    displayName: Pool Terrace
+    unlockId: pool
+    afterWave: 3
+    cost: 1200
+  - id: sunset_bar
+    displayName: Sunset Bar
+    unlockId: sunset_bar
+    afterWave: 5
+    cost: 1500
+  - id: ocean_cove
+    displayName: Ocean Cove
+    unlockId: bungalows
+    afterWave: 6
+    cost: 2500
+  - id: lagoon_pool
+    displayName: Lagoon Pool
+    unlockId: lagoon_pool
+    afterWave: 7
+    cost: 3000
+  sites:
+  - id: reception
+    zoneId: lobby
+    building: {fileID: 11400000, guid: 781a73c1bb0b7894691bde068c673304, type: 2}
+    origin: {x: -1, y: 5, z: 0}
+    rotation: 3
+  - id: restaurant
+    zoneId: lobby
+    building: {fileID: 11400000, guid: b9631220baefef541a3330821abb0648, type: 2}
+    origin: {x: 5, y: -1, z: 0}
+    rotation: 0
+  - id: beach_bar
+    zoneId: sunny_beach
+    building: {fileID: 11400000, guid: c34b09a974bc0e043b70a6491b267613, type: 2}
+    origin: {x: 3, y: -18, z: 0}
+    rotation: 1
+  - id: pool_terrace
+    zoneId: pool_terrace
+    building: {fileID: 11400000, guid: c3e5071929bd4f60a1b2c3d4e5f60712, type: 2}
+    origin: {x: -9, y: -3, z: 0}
+    rotation: 2
+  - id: sunset_bar
+    zoneId: sunset_bar
+    building: {fileID: 11400000, guid: c34b09a974bc0e043b70a6491b267613, type: 2}
+    origin: {x: 17, y: 3, z: 0}
+    rotation: 0
+  - id: ocean_cove
+    zoneId: ocean_cove
+    building: {fileID: 11400000, guid: d4f6182a3acd4071b2c3d4e5f6071823, type: 2}
+    origin: {x: -5, y: 15, z: 0}
+    rotation: 3
+  - id: lagoon_pool
+    zoneId: lagoon_pool
+    building: {fileID: 11400000, guid: c3e5071929bd4f60a1b2c3d4e5f60712, type: 2}
+    origin: {x: 7, y: -9, z: 0}
+    rotation: 1
+  plot2x2:
+  - {fileID: 321043619159049656, guid: 6d260c324e815af1acae4beeb456aebd, type: 3}
+  - {fileID: 316205411242898810, guid: 6d260c324e815af1acae4beeb456aebd, type: 3}
+  - {fileID: 1022942306454013299, guid: 6d260c324e815af1acae4beeb456aebd, type: 3}
+  - {fileID: 965125723063748044, guid: 6d260c324e815af1acae4beeb456aebd, type: 3}
+  plot3x3:
+  - {fileID: 935399336163165499, guid: 11b3a4d040d2551d9543407f7e31553a, type: 3}
+  - {fileID: 281925783788782996, guid: 11b3a4d040d2551d9543407f7e31553a, type: 3}
+  - {fileID: 845496872100586856, guid: 11b3a4d040d2551d9543407f7e31553a, type: 3}
+  - {fileID: 326651648101184769, guid: 11b3a4d040d2551d9543407f7e31553a, type: 3}
