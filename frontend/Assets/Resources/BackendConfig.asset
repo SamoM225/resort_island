@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: BackendConfig
   m_EditorClassIdentifier:
   developmentUrl: https://resort-island.majercik.dev
-  productionUrl: https://api.resort-island.invalid
+  productionUrl: https://resort-island-prod.majercik.dev
   editorOverrideUrl: 

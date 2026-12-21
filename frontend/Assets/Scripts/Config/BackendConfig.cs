@@ -15,7 +15,7 @@ namespace ResortIsland.Config
         [Tooltip("Used by the Editor and Development Builds.")]
         [SerializeField] private string developmentUrl = "https://resort-island.majercik.dev";
         [Tooltip("Used by release builds.")]
-        [SerializeField] private string productionUrl = "https://api.resort-island.invalid";
+        [SerializeField] private string productionUrl = "https://resort-island-prod.majercik.dev";
 
         [Header("Editor")]
         [Tooltip("Optional, Editor only — e.g. http://localhost:8000 for a local backend. Empty = development URL.")]

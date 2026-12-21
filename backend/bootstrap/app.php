@@ -14,6 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // The app runs behind a TLS-terminating proxy (a Cloudflare tunnel or another reverse proxy in front of
+        // APP_PORT), so trust X-Forwarded-* to generate https URLs for the admin panel's assets and forms.
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'not-banned' => EnsurePlayerIsNotBanned::class,
         ]);
