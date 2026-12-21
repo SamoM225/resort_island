@@ -30,6 +30,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Application Commit
+    |--------------------------------------------------------------------------
+    |
+    | The git commit the running image was built from (set by the Docker build
+    | in CI). GET /version returns it, so a deploy can check it is live.
+    |
+    */
+
+    'commit' => env('APP_COMMIT'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
     |
