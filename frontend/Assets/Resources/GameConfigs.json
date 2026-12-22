@@ -287,7 +287,7 @@
         },
         {
             "key": "wave_system",
-            "version": 2,
+            "version": 3,
             "data": {
                 "wave_timer_s": 60,
                 "service_time_s": 12,
@@ -310,6 +310,7 @@
                 ],
                 "new_need_debut_ratio": 0.5,
                 "demand_growth_per_wave": 0.25,
+                "autosave_interval_s": 10,
                 "rush": {
                     "wave": 2,
                     "time_s": 45,

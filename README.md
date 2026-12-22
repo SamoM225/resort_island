@@ -270,6 +270,8 @@ Save v2 (v1 sa pri načítaní zmigruje, `SaveV1ToV2`):
   počas vlny (príchod, vlna, dobeh) hra pokračuje tou istou vlnou od začiatku a čaká na *Start Wave*. Zabitie na
   Wave Complete pred *Claim* ukáže Wave Complete znova s rovnakým výsledkom: v save sú čakania vlny
   (`unclaimedWaits`), z ktorých sa hodnotenie a odmena prepočítajú. Obnova neposiela vlnu na BE ani do analytiky druhýkrát.
+  Počas vlny (príchod, vlna, dobeh) sa celý save navyše ukladá každých `wave_system.autosave_interval_s` sekúnd času vlny
+  (`WaveAutosave`; pauza hry sa nepočíta). Uloženie pomalšie ako 16 ms zapíše do logu varovanie.
 - **`buildingLayout`** — rozloženie budov z *SAVE LAYOUT* / *LOAD LAYOUT* (predtým vlastný `building_layout.json`,
   ten sa pri prvom spustení raz prenesie a premenuje na `.imported`). Existuje jediný save.
 - Každý zápis savu si vypýta aktuálne hodnoty ekonomiky (`SaveStore.Saving`), takže uloženie postupu vlny po *Claim*
@@ -346,6 +348,7 @@ V admin paneli: zoznam najnovších verzií, detail s rozbaľovacím stromom a h
 | zóna: vlna odomknutia, cena, hodnota rezortu, pracovníci navyše | `unlocks.unlocks[].after_wave`, `cost`, `resort_value`, `workers_added` |
 | chodníky: vlna odomknutia, cena a hodnota rezortu za dlaždicu, rýchlosť hostí | `paths.styles[].unlock_wave`, `levels[].cost_per_tile`, `value_per_tile`, `guest_speed_pct` |
 | počet pracovníkov na štarte | `economy.starting_workers` (+ `workers_added` každej kúpenej zóny) |
+| autosave počas vlny (sekundy času vlny) | `wave_system.autosave_interval_s` |
 | hodnota rezortu za hodnotenie vlny (1★…5★, Perfect) | `economy.resort_value_by_rating` |
 | prah varovania na paneli potrieb (dĺžka radu) | `wave_system.bottleneck_threshold` |
 

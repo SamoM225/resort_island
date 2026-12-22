@@ -31,6 +31,7 @@ namespace ResortIsland.Waves
         private WaveDrain waveDrain;
         private WaveEarlyEnd earlyEnd;
         private WaveTicker waveTicker;
+        private WaveAutosave autosave;
         private WaveWaits waveWaits;
         private WaveScoreReport waveScoreReport;
         private WaveProgress waveProgress;
@@ -77,6 +78,7 @@ namespace ResortIsland.Waves
             waveTicker?.Tick(Time.deltaTime);
             NeedStates?.Tick(Time.deltaTime);
             waveDrain?.Check();
+            autosave?.Tick(Time.deltaTime);
         }
 
         /// Copies every placed building into the wave model, building by building: its seats (level, §4.8)
@@ -126,6 +128,7 @@ namespace ResortIsland.Waves
             Arrivals?.Dispose();
             waveWaits?.Dispose();
             waveScoreReport?.Dispose();
+            autosave?.Dispose();
             NeedStates?.Dispose();
             needsProgress?.Dispose();
             workerMoveMetric?.Dispose();
@@ -198,6 +201,30 @@ namespace ResortIsland.Waves
 
         /// Ends the running wave at once; guests that were not served count against the rating (WaveEarlyEnd).
         public bool EndWaveEarly() => earlyEnd != null && earlyEnd.End();
+
+        /// The periodic save while a wave is played (WaveAutosave): everything that persists writes its current
+        /// values through SaveStore.Saving. A failed save is logged and tried again at the next interval.
+        private static void Autosave()
+        {
+            SaveStore store = SaveStore.Shared;
+            if (!store.IsLoaded)
+                return;
+
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                store.Save();
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[WaveController] Autosave failed: " + e.Message);
+                return;
+            }
+
+            // one frame at 30 fps is 33 ms: a slower save would be a visible hitch
+            if (watch.ElapsedMilliseconds > 16)
+                Debug.LogWarning($"[WaveController] Autosave took {watch.ElapsedMilliseconds} ms.");
+        }
 
         private void DismissGuests()
         {
@@ -393,6 +420,10 @@ namespace ResortIsland.Waves
                 () => trackedGuests.All(guest => guest == null || guest.State == GuestState.Leaving));
             earlyEnd = new WaveEarlyEnd(stateMachine, stateMachine, () => Arrivals.Current, () => waveWaits.Current,
                 Buildings, DismissGuests);
+            if (configs.WaveSystem.AutosaveIntervalS > 0f)
+                autosave = new WaveAutosave(stateMachine, configs.WaveSystem.AutosaveIntervalS, Autosave);
+            else
+                Debug.LogWarning("[WaveController] wave_system.autosave_interval_s is not above 0, the wave is saved only on changes.");
         }
     }
 }
