@@ -109,10 +109,13 @@ namespace ResortIsland.Config
 
     public class EnergyConfig
     {
-        public int BoostCost { get; set; }
-        public float SpeedReductionPct { get; set; }
-        public float SpeedDurationS { get; set; }
-        public int MaxBoostsPerBuildingPerWave { get; set; }
+        /// <summary>Energy one Speed Up costs.</summary>
+        [RequiredInConfigs] public int BoostCost { get; set; }
+        /// <summary>How much shorter a boosted service is (0.5 = half the time, twice the speed).</summary>
+        [RequiredInConfigs] public float SpeedReductionPct { get; set; }
+        /// <summary>Seconds of wave time a Speed Up lasts.</summary>
+        [RequiredInConfigs] public float SpeedDurationS { get; set; }
+        [RequiredInConfigs] public int MaxBoostsPerBuildingPerWave { get; set; }
         public int[] DropByRating { get; set; }
     }
 

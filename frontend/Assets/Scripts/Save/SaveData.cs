@@ -99,6 +99,28 @@ namespace ResortIsland.Save
         public Dictionary<string, List<double>> unclaimedWaits;
         /// <summary>Guests of the unclaimed wave that were never served because it was ended early (need id -> count).</summary>
         public Dictionary<string, int> unclaimedUnserved;
+        /// <summary>Energy boosts (Speed Up) of the wave being played: used ones and the seconds left; null = none.</summary>
+        public BoostSaveData boosts;
+    }
+
+    [Serializable]
+    public class BoostSaveData
+    {
+        /// <summary>The wave the boosts belong to; a wave killed midway starts again and keeps them.</summary>
+        public int wave;
+        public List<BuildingBoostSave> buildings = new List<BuildingBoostSave>();
+    }
+
+    [Serializable]
+    public class BuildingBoostSave
+    {
+        /// <summary>The need the building serves and which building of that need it is (0 = the first).</summary>
+        public string need;
+        public int index;
+        /// <summary>Boosts used on this building in the wave.</summary>
+        public int uses;
+        /// <summary>Seconds of wave time the running boost still has.</summary>
+        public double secondsLeft;
     }
 
     [Serializable]
