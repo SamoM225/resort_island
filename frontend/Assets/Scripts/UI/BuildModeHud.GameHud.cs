@@ -109,7 +109,9 @@ namespace ResortIsland.UI
             // the step asks the player to open the panel, so it starts closed
             TutorialTargets.Register(TutorialTargets.Workers, (RectTransform)mainBar.Find("Workers"),
                 () => { if (GuestNeedsPanel.Instance != null) GuestNeedsPanel.Instance.SetOpen(false); });
-            TutorialTargets.Register(TutorialTargets.StartWave, (RectTransform)mainBar.Find("Start Wave"));
+            // the guest needs panel from the step before would cover the button, so it closes here too
+            TutorialTargets.Register(TutorialTargets.StartWave, (RectTransform)mainBar.Find("Start Wave"),
+                () => { if (GuestNeedsPanel.Instance != null) GuestNeedsPanel.Instance.SetOpen(false); });
 
             // the tutorial waits while the build menu or the layout actions cover the game
             TutorialBlockers.Register(this, () => open ||
