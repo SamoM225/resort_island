@@ -374,6 +374,15 @@ Cachovanie: odpoveď sa drží v Laravel cache (zmaže sa pri každom zápise co
 bez novej verzie hry. Overenie na zariadení: Development Build → Unity Profiler (*Attach to Player*) alebo
 `adb shell dumpsys gfxinfo com.DefaultCompany.urp_2d` (aktuálny Android identifier) — frame time má byť okolo 33 ms (30 fps).
 
+**Meranie FPS a odozvy na zariadení (SCRUM-153).** Development Build (a Editor) má vľavo hore riadok `PerfOverlay`:
+`30 fps · max 41 ms · 0 hitches · tap 52 ms (max 80)` — snímky za poslednú sekundu, najpomalší snímok, snímky nad 50 ms
+a čas od ťuku po koniec snímku, ktorý ukazuje jeho efekt (posledný a najhorší). Ťuk na riadok ho zmenší na `fps`.
+Každých 10 s ide do logu súhrn s vlnou a verdiktom (`ok`, alebo `BELOW 30 fps or a tap over 400 ms`):
+`adb logcat -s Unity | grep "\[Perf\]"`. Release build overlay nemá. Postup: Development Build na bežný telefón →
+dohrať po vlnu 8 (počas vlny presúvať pracovníkov, ťukať na budovy, otvárať panel) → do komentára v Jire model telefónu,
+riadky `[Perf]` z vlny 8 a najhorší `tap`. Ťuk sa meria od snímku, v ktorom ho hra prečítala (bez oneskorenia
+dotykovej vrstvy systému, typicky 20–50 ms).
+
 ## Admin panel (Web UI)
 
 Filament panel na `/admin` (lokálne `http://localhost:8000/admin`, prihlásenie `admin@example.com` / `password`).
