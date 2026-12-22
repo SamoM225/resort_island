@@ -355,9 +355,11 @@ nedomýšľa vlastné hodnoty. Unity má kópiu configov v `frontend/Assets/Reso
 a bez siete) — po zmene súborov v `backend/database/game-configs` ju aktualizuj (*Download all* z lokálneho admin panelu);
 `tools/wave_sim` test zlyhá, ak sa líši. Cache stiahnutých configov bez nových polí sa zahodí a hra použije túto kópiu.
 
-`wave_sim.py` berie počet pracovníkov z configu (`starting_workers` + odomknutia): budovy, na ktoré pracovníci nestačia,
-nechá prázdne tak, aby výsledok bol čo najlepší. Zóny, ktoré pridávajú druhú budovu rovnakého typu (`sunset_bar`,
-`lagoon_pool`), zatiaľ nesimuluje — ani ich budovu, ani ich pracovníka.
+`wave_sim.py` berie počet pracovníkov z configu (`starting_workers` + `workers_added` každej zóny kúpenej hneď, ako sa
+otvorí): budovy, na ktoré pracovníci nestačia, nechá prázdne tak, aby výsledok bol čo najlepší. Zóna, ktorá pridáva druhú
+budovu rovnakého typu (`sunset_bar` = druhý plážový bar, `lagoon_pool` = druhý bazén), pridá do simulácie aj túto budovu
+(s id zóny) a jej pracovníka; budovy jednej potreby majú spoločný dopyt a jednotka ide tam, kde je kratší rad, potom
+viac voľných miest, potom prvá budova — rovnako ako `WaveBuildings.Arrive` v hre. WR7 a WR8 tak platia aj pre ne.
 
 Wave sim v CI kontroluje len súbory v repe. Zmenu z admin panelu over pred playtestom: *Download all* → `python3 tools/wave_sim/wave_sim.py --configs <stiahnutý súbor>` → *Upload*.
 
