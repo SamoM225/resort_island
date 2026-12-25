@@ -12,6 +12,8 @@ namespace ResortIsland.Waves
         private readonly List<Unit> seated = new List<Unit>();
         private readonly List<Unit> waiting = new List<Unit>();
         private double clock;
+        private double boostSeconds;
+        private double boostMultiplier = 1;
 
         public BuildingService(string needId, int seats, ServiceRules rules)
         {
@@ -59,12 +61,51 @@ namespace ResortIsland.Waves
             return unit.Ticket;
         }
 
+        /// Seconds of wave time the Energy boost still runs (Speed Up, §4.6); 0 = not boosted.
+        public double BoostSecondsLeft => boostSeconds;
+        public bool IsBoosted => boostSeconds > 0;
+
+        /// Energy boost: every seated guest is served multiplier times faster for the next seconds of wave time,
+        /// at once also for guests already seated (§4.4); the seats stay the same (HR7). A new boost replaces
+        /// the running one. The boost only runs while the wave ticks, so a paused game keeps the time left.
+        public void Boost(double seconds, double multiplier)
+        {
+            if (seconds < 0 || double.IsNaN(seconds))
+                throw new ArgumentOutOfRangeException(nameof(seconds), "A boost cannot last less than 0 s.");
+            if (multiplier < 1 || double.IsNaN(multiplier) || double.IsInfinity(multiplier))
+                throw new ArgumentOutOfRangeException(nameof(multiplier), "A boost speeds the service up (1 or more).");
+
+            boostSeconds = seconds;
+            boostMultiplier = multiplier;
+        }
+
+        public void EndBoost()
+        {
+            boostSeconds = 0;
+            boostMultiplier = 1;
+        }
+
         public void Tick(double seconds)
         {
             if (seconds < 0 || double.IsNaN(seconds))
                 throw new ArgumentOutOfRangeException(nameof(seconds), "Time cannot go back.");
 
-            double rate = rules.ProgressPerSecond(Staffed);
+            // the boosted part first, so the speed drops back exactly when the boost runs out
+            if (boostSeconds > 0)
+            {
+                double boosted = Math.Min(seconds, boostSeconds);
+                Run(boosted, rules.ProgressPerSecond(Staffed) * boostMultiplier);
+                seconds -= boosted;
+                boostSeconds -= boosted;
+                if (boostSeconds <= 1e-9)
+                    EndBoost();
+            }
+
+            Run(seconds, rules.ProgressPerSecond(Staffed));
+        }
+
+        private void Run(double seconds, double rate)
+        {
             while (seated.Count > 0)
             {
                 double untilNextServed = (1.0 - seated.Max(unit => unit.Progress)) / rate;

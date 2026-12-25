@@ -73,6 +73,12 @@ namespace ResortIsland.Waves
 
         public BuildingService ServiceFor(string needId, int index = 0) => Building(needId, index);
 
+        /// Which building of its need the service is (the n-th of ServiceFor), or -1 when it is not one of these.
+        public int IndexOf(BuildingService building)
+            => building != null && byNeed.TryGetValue(building.NeedId, out List<BuildingService> list)
+                ? list.FindIndex(candidate => ReferenceEquals(candidate, building))
+                : -1;
+
         /// Seats of the index-th building that serves the need.
         public int SeatsOf(string needId, int index = 0) => Building(needId, index).Seats;
 

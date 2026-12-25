@@ -5,6 +5,7 @@ using ResortIsland.Analytics;
 using ResortIsland.Backend;
 using ResortIsland.Characters;
 using ResortIsland.Config;
+using ResortIsland.Economy;
 using ResortIsland.Resort;
 using ResortIsland.Save;
 using ResortIsland.UI;
@@ -21,7 +22,6 @@ namespace ResortIsland.Waves
         [SerializeField] private GuestSpawner guestSpawner;
 
         private readonly GameStateMachine stateMachine = new GameStateMachine();
-        private readonly Dictionary<string, int> buildingIndexByNeed = new Dictionary<string, int>();
         private readonly HashSet<GuestAI> trackedGuests = new HashSet<GuestAI>();
         private StartWavePresenter startWavePresenter;
         private WaveForecastPresenter waveForecastPresenter;
@@ -38,6 +38,10 @@ namespace ResortIsland.Waves
         private WorkerMoveMetric workerMoveMetric;
         private WorkerMovePromptMetric workerMovePromptMetric;
         private DrainDurationMetric drainDurationMetric;
+        private BuildingBoosts boosts;
+        private BoostSaveData savedBoosts;
+        private SaveStore boostStore;
+        private PlayerEconomy economy;
         private ResortManager resort;
         private GameConfigs configs;
 
@@ -55,11 +59,14 @@ namespace ResortIsland.Waves
         public WaveScore Score => waveWaits?.Current;
         /// The wave that was interrupted by closing the game and starts again, or null (read after Start).
         public int? InterruptedWave { get; private set; }
+        /// Energy boosts (Speed Up) of the wave buildings; the rush uses TryBoost too. Null without configs.
+        public BuildingBoosts Boosts => boosts;
 
         private void Start()
         {
             WaveScore unclaimed = RestoreProgress();
             resort = FindFirstObjectByType<ResortManager>();
+            economy = FindFirstObjectByType<PlayerEconomy>();
             configs = GameConfigService.Current;
             BindStartWave();
             BindForecast();
@@ -69,6 +76,8 @@ namespace ResortIsland.Waves
             BindArrival();
             waveProgress = new WaveProgress(stateMachine, () => waveWaits?.Current, SaveProgress);
             BindResort();
+            BindBoostSave();
+            if (boosts != null) BuildingSpeedUpButtons.Create(this, resort);
         }
 
         private void Update()
@@ -89,16 +98,8 @@ namespace ResortIsland.Waves
             if (Buildings == null || resort == null || !resort.IsReady || configs?.Buildings == null)
                 return;
 
-            buildingIndexByNeed.Clear();
-            foreach (PlacedBuilding building in resort.Buildings)
+            foreach ((PlacedBuilding building, string needId, int index) in IslandBuildings())
             {
-                string needId = building != null && building.Config != null && building.Config.ServedNeed != null
-                    ? building.Config.ServedNeed.Id
-                    : null;
-                if (string.IsNullOrEmpty(needId)) continue;
-
-                buildingIndexByNeed.TryGetValue(needId, out int index);
-                buildingIndexByNeed[needId] = index + 1;
                 int seats = configs.Buildings.Levels.Any(level => level.Level == building.Level)
                     ? BuildingSeats.For(configs.Buildings, building.Level)
                     : 0;
@@ -112,6 +113,27 @@ namespace ResortIsland.Waves
                 bool visible = stateMachine.Current == GameState.WaveActive ||
                                stateMachine.Current == GameState.WaveResolving;
                 indicator.Bind(service, visible);
+            }
+        }
+
+        /// Every placed building that serves a need, with which building of that need it is in the wave model
+        /// (the n-th building of a need in the resort is the n-th wave building of that need).
+        public IEnumerable<(PlacedBuilding Building, string NeedId, int Index)> IslandBuildings()
+        {
+            if (resort == null || !resort.IsReady)
+                yield break;
+
+            var buildingIndexByNeed = new Dictionary<string, int>();
+            foreach (PlacedBuilding building in resort.Buildings)
+            {
+                string needId = building != null && building.Config != null && building.Config.ServedNeed != null
+                    ? building.Config.ServedNeed.Id
+                    : null;
+                if (string.IsNullOrEmpty(needId)) continue;
+
+                buildingIndexByNeed.TryGetValue(needId, out int index);
+                buildingIndexByNeed[needId] = index + 1;
+                yield return (building, needId, index);
             }
         }
 
@@ -132,6 +154,8 @@ namespace ResortIsland.Waves
             workerMovePromptMetric?.Dispose();
             drainDurationMetric?.Dispose();
             waveProgress?.Dispose();
+            boosts?.Dispose();
+            if (boostStore != null) boostStore.Saving -= WriteBoosts;
             stateMachine.Changed -= OnStateChanged;
             if (resort != null)
             {
@@ -153,6 +177,7 @@ namespace ResortIsland.Waves
             SaveStore store = SaveStore.Shared;
             WaveSaveData saved = store.IsLoaded ? store.Data.wave : null;
             (int nextWave, GameState state) = WaveProgress.Resume(saved);
+            savedBoosts = saved?.boosts;
 
             WaveScore unclaimed = null;
             if (state == GameState.WaveComplete)
@@ -190,6 +215,43 @@ namespace ResortIsland.Waves
                 Debug.LogError("[WaveController] Saving the wave progress failed: " + e.Message);
             }
         }
+
+        // The boosts go into every save (the Saving hook), so the Energy paid for them is never lost; going to the
+        // background saves at once while a boost runs, the paused game keeps its time left.
+        private void BindBoostSave()
+        {
+            if (boosts == null) return;
+            boosts.Restore(savedBoosts);
+            boostStore = SaveStore.Shared;
+            boostStore.Saving += WriteBoosts;
+        }
+
+        private void WriteBoosts(SaveData data)
+        {
+            if (data?.wave != null && boosts != null)
+                data.wave.boosts = boosts.Snapshot();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (!paused || boosts?.Snapshot() == null)
+                return;
+
+            SaveStore store = SaveStore.Shared;
+            if (!store.IsLoaded)
+                return;
+            try
+            {
+                store.Save(uploadNow: true);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[WaveController] Saving the boosts failed: " + e.Message);
+            }
+        }
+
+        private bool TrySpendEnergy(int amount) => economy != null && economy.TrySpendEnergy(amount);
+
         /// The next wave's forecast again: a zone was bought, so a need or a building was added.
         public void RefreshPlan() => waveForecastPresenter?.Refresh();
 
@@ -378,6 +440,8 @@ namespace ResortIsland.Waves
             Arrivals = new WaveArrivalsPresenter(stateMachine, Planner, configs.WaveSystem.WaveTimerS);
             Buildings = WaveBuildings.From(configs);
             BuildingQueues.AddRange(Buildings.Queues);
+            if (configs.Energy != null)
+                boosts = new BuildingBoosts(stateMachine, Buildings, configs.Energy, TrySpendEnergy);
             waveTicker = new WaveTicker(Arrivals, Buildings);
             NeedStates = new NeedStates(stateMachine, Buildings,
                 () => Arrivals.Current != null && Arrivals.Current.AllArrived,

@@ -272,6 +272,9 @@ Save v2 (v1 sa pri načítaní zmigruje, `SaveV1ToV2`):
   (`unclaimedWaits`), z ktorých sa hodnotenie a odmena prepočítajú. Obnova neposiela vlnu na BE ani do analytiky druhýkrát.
 - **`buildingLayout`** — rozloženie budov z *SAVE LAYOUT* / *LOAD LAYOUT* (predtým vlastný `building_layout.json`,
   ten sa pri prvom spustení raz prenesie a premenuje na `.imported`). Existuje jediný save.
+- **`wave.boosts`** — Speed Up rozohranej vlny: ktoré budovy ho už použili a koľko sekúnd im ostáva. Pri prechode appky
+  na pozadie sa uloží hneď. Vlna zabitá uprostred začne znova od začiatku, ale boosty si nechá (zaplatená energia sa
+  nestratí, zvyšný čas sa rozbehne so štartom vlny).
 - Každý zápis savu si vypýta aktuálne hodnoty ekonomiky (`SaveStore.Saving`), takže uloženie postupu vlny po *Claim*
   nikdy nezapíše coins spred *Claim*.
 
@@ -298,6 +301,18 @@ Jeden model na troch miestach, ktoré musia dávať rovnaké čísla: `tools/wav
 **BE overenie:** po vlne hra pošle čakania na `POST /api/v1/me/waves` (`{ wave, waits: { need: [s, …] }, client: { satisfaction, rating, coins, energy } }`, token, 30/min). BE vlnu prepočíta s aktuálnymi configmi, uloží výsledok vrátane energie (`wave_results`) a vráti ho s `matches_client` (coins aj energia sa musia zhodovať). Pri savoch admin vidí *Coins check* a *Energy check*: uložené coins nesmú presiahnuť štartovné + coins z prepočítaných vĺn, energia štartovnú + energiu z prepočítaných vĺn (najviac `max_energy`).
 
 **Napojenie v hre** (keď bude rad pri budovách): pri usadení jednotky `score.RecordWait(need, čakanie)`, na konci vlny `economy.AddCoins(score.Coins)` a `reporter.Report(score)` (`WaveResultReporter`). `WaveScore` je `IWaveResult`, takže ho vie zalogovať aj analytika (`WaveRatingMetric`).
+
+### Speed Up (energy boost)
+
+Počas vlny (príchod aj dobeh) má každá budova nad štítkom miest tlačidlo **Speed Up ⚡3**. Ťuk minie `energy.boost_cost`
+energie a budova obsluhuje `1 ÷ (1 − speed_reduction_pct)`-krát rýchlejšie (0.5 → 2×) počas `speed_duration_s` sekúnd
+času vlny — okamžite aj hostí, ktorí už sedia; počet miest sa nemení. Počas boostu tlačidlo ukazuje `×2 · 12s`, potom
+zmizne (`max_boosts_per_building_per_wave`, ďalšia vlna ho vráti). Pri nedostatku energie ostane sivé: ťuk len ukáže
+toast, vlna beží ďalej (energia nikdy neblokuje). Pauza hry (pozadie, tutoriál) zastaví aj boost, zvyšný čas je v save.
+
+Kód: `BuildingBoosts` (pravidlá, save) a `BuildingService.Boost` (rýchlosť obsluhy), UI `BuildingSpeedUpButtons`.
+Iné časti hry (napr. rush) boostujú cez `WaveController.Boosts.TryBoost(needId, index)` alebo `TryBoost(BuildingService)`;
+výsledok (`BoostResult`) hovorí, či sa podaril, a `BuildingBoosts.MessageFor` dá text pre hráča.
 
 ### Analytika
 
@@ -348,6 +363,7 @@ V admin paneli: zoznam najnovších verzií, detail s rozbaľovacím stromom a h
 | počet pracovníkov na štarte | `economy.starting_workers` (+ `workers_added` každej kúpenej zóny) |
 | hodnota rezortu za hodnotenie vlny (1★…5★, Perfect) | `economy.resort_value_by_rating` |
 | prah varovania na paneli potrieb (dĺžka radu) | `wave_system.bottleneck_threshold` |
+| Speed Up: cena v energii, skrátenie obsluhy, trvanie, max. počet na budovu za vlnu | `energy.boost_cost`, `speed_reduction_pct`, `speed_duration_s`, `max_boosts_per_building_per_wave` |
 
 Hodnota rezortu len rastie: pripíše sa pri kúpe zóny, pri upgrade budovy, pri položení/vylepšení chodníka (každá nová alebo
 zmenená dlaždica, rovnako ako cena) a pri *Claim* na Wave Complete. Štýl chodníka, ktorý config nepozná, sa nedá postaviť; hra si
