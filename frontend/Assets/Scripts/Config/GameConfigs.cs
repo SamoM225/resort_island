@@ -96,6 +96,8 @@ namespace ResortIsland.Config
         public float[] RatingThresholds { get; set; }
         public float NewNeedDebutRatio { get; set; }
         public float DemandGrowthPerWave { get; set; }
+        /// <summary>Seconds of wave time between two saves while a wave is played (autosave).</summary>
+        [RequiredInConfigs] public float AutosaveIntervalS { get; set; }
         public RushConfig Rush { get; set; }
     }
 
