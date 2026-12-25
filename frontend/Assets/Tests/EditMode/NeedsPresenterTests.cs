@@ -43,6 +43,15 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void RushUnits_AddToTheTotalOfTheirNeed()
+        {
+            progress.Add("food", 6);
+
+            Assert.AreEqual(8, view.Rows[0].Total);
+            Assert.AreEqual(12, view.Rows[1].Total);
+        }
+
+        [Test]
         public void WithoutProgressData_ServedAndQueueAreZero()
         {
             Assert.AreEqual(0, view.Rows[0].Served);
@@ -122,12 +131,21 @@ namespace ResortIsland.Tests
         {
             private readonly Dictionary<string, int> served = new Dictionary<string, int>();
             private readonly Dictionary<string, int> queue = new Dictionary<string, int>();
+            private readonly Dictionary<string, int> added = new Dictionary<string, int>();
 
             public event Action Changed;
 
             public int Served(string needId) => served.TryGetValue(needId, out int v) ? v : 0;
 
             public int Queue(string needId) => queue.TryGetValue(needId, out int v) ? v : 0;
+
+            public int Added(string needId) => added.TryGetValue(needId, out int v) ? v : 0;
+
+            public void Add(string needId, int units)
+            {
+                added[needId] = Added(needId) + units;
+                Changed?.Invoke();
+            }
 
             public void Set(string needId, int served, int queue)
             {

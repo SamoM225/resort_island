@@ -9,6 +9,7 @@ namespace ResortIsland.Waves
         private const double Tolerance = 1e-9;
 
         private readonly List<(double At, WaveArrivalUnit Unit)> schedule;
+        private readonly List<WaveArrivalUnit> units;
         private double clock;
         private int next;
 
@@ -21,13 +22,13 @@ namespace ResortIsland.Waves
 
             Duration = duration;
             schedule = Schedule(plan, duration);
-            Units = schedule.Select(arrival => arrival.Unit).ToList();
+            units = schedule.Select(arrival => arrival.Unit).ToList();
         }
 
         public event Action<WaveArrivalUnit> UnitArrived;
 
         public double Duration { get; }
-        public IReadOnlyList<WaveArrivalUnit> Units { get; }
+        public IReadOnlyList<WaveArrivalUnit> Units => units;
         public int Total => schedule.Count;
         public int Arrived => next;
         public bool AllArrived => next == schedule.Count;
@@ -48,6 +49,22 @@ namespace ResortIsland.Waves
                 next++;
                 UnitArrived?.Invoke(unit);
             }
+        }
+
+        public void Add(double at, WaveArrivalUnit unit)
+        {
+            if (unit == null)
+                throw new ArgumentNullException(nameof(unit));
+            if (double.IsNaN(at) || double.IsInfinity(at))
+                throw new ArgumentOutOfRangeException(nameof(at), "An arrival needs a time.");
+            if (units.Contains(unit))
+                throw new ArgumentException($"Unit {unit.Id} is already scheduled.", nameof(unit));
+
+            int position = next;
+            while (position < schedule.Count && schedule[position].At <= at)
+                position++;
+            schedule.Insert(position, (at, unit));
+            units.Add(unit);
         }
 
         private static List<(double At, WaveArrivalUnit Unit)> Schedule(WavePlan plan, double duration)

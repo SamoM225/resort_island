@@ -8,11 +8,13 @@ namespace ResortIsland.Waves
         private readonly IGameState state;
         private readonly WaveBuildings buildings;
         private readonly Dictionary<string, int> served = new Dictionary<string, int>();
+        private readonly Func<string, int> added;
 
-        public WaveNeedsProgress(IGameState state, WaveBuildings buildings)
+        public WaveNeedsProgress(IGameState state, WaveBuildings buildings, Func<string, int> added = null)
         {
             this.state = state ?? throw new ArgumentNullException(nameof(state));
             this.buildings = buildings ?? throw new ArgumentNullException(nameof(buildings));
+            this.added = added ?? (_ => 0);
 
             state.Changed += OnStateChanged;
             buildings.UnitArrived += OnQueueChanged;
@@ -25,6 +27,8 @@ namespace ResortIsland.Waves
         public int Served(string needId) => needId != null && served.TryGetValue(needId, out int count) ? count : 0;
 
         public int Queue(string needId) => buildings.WaitingFor(needId);
+
+        public int Added(string needId) => added(needId);
 
         public void Dispose()
         {
