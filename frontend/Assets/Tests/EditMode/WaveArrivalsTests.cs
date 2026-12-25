@@ -152,6 +152,46 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void AnAddedUnit_ArrivesAtItsTimeAmongThePlannedOnes()
+        {
+            WaveArrivals arrivals = ArrivalsOf(OneNeed("food", 2));
+            var extra = new WaveArrivalUnit(1, 2, "food", 0);
+
+            arrivals.Add(50.0, extra);
+
+            Assert.AreEqual(3, arrivals.Total);
+            CollectionAssert.Contains(arrivals.Units, extra);
+            arrivals.Tick(49.0);
+            CollectionAssert.DoesNotContain(arrived, extra);
+            arrivals.Tick(1.0);
+            CollectionAssert.AreEqual(new[] { "1:0", "1:2" }, arrived.ConvertAll(unit => unit.Id));
+            arrivals.Tick(40.0);
+            Assert.IsTrue(arrivals.AllArrived);
+        }
+
+        [Test]
+        public void AUnitAddedForAPastTime_ArrivesWithTheNextTick()
+        {
+            WaveArrivals arrivals = ArrivalsOf(OneNeed("food", 1));
+            arrivals.Tick(30.0);
+
+            arrivals.Add(10.0, new WaveArrivalUnit(1, 1, "food"));
+            arrivals.Tick(0.0);
+
+            CollectionAssert.AreEqual(new[] { "1:1" }, arrived.ConvertAll(unit => unit.Id));
+        }
+
+        [Test]
+        public void AddingAScheduledUnitAgain_IsRejected()
+        {
+            WaveArrivals arrivals = ArrivalsOf(OneNeed("food", 1));
+
+            Assert.Throws<ArgumentException>(() => arrivals.Add(10.0, new WaveArrivalUnit(1, 0, "food")));
+            Assert.Throws<ArgumentNullException>(() => arrivals.Add(10.0, null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => arrivals.Add(double.NaN, new WaveArrivalUnit(1, 1, "food")));
+        }
+
+        [Test]
         public void NeedWithoutUnits_BringsNobody()
         {
             WaveArrivals arrivals = ArrivalsOf(OneNeed("relax", 0));

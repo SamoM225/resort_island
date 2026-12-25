@@ -101,6 +101,16 @@ namespace ResortIsland.Save
         public Dictionary<string, int> unclaimedUnserved;
         /// <summary>Energy boosts (Speed Up) of the wave being played: used ones and the seconds left; null = none.</summary>
         public BoostSaveData boosts;
+        public RushSaveData rush;
+    }
+
+    [Serializable]
+    public class RushSaveData
+    {
+        public int wave;
+        public string need;
+        public int index;
+        public bool answered;
     }
 
     [Serializable]

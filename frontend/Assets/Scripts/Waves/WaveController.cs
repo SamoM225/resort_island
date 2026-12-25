@@ -40,6 +40,10 @@ namespace ResortIsland.Waves
         private DrainDurationMetric drainDurationMetric;
         private BuildingBoosts boosts;
         private BoostSaveData savedBoosts;
+        private WaveRush rush;
+        private RushOffer rushOffer;
+        private RushSaveData savedRush;
+        private SaveStore rushStore;
         private SaveStore boostStore;
         private PlayerEconomy economy;
         private ResortManager resort;
@@ -78,12 +82,14 @@ namespace ResortIsland.Waves
             BindResort();
             BindBoostSave();
             if (boosts != null) BuildingSpeedUpButtons.Create(this, resort);
+            BindRush();
         }
 
         private void Update()
         {
             SyncBuildingStates();
             waveTicker?.Tick(Time.deltaTime);
+            rush?.Check();
             NeedStates?.Tick(Time.deltaTime);
             waveDrain?.Check();
         }
@@ -156,6 +162,9 @@ namespace ResortIsland.Waves
             waveProgress?.Dispose();
             boosts?.Dispose();
             if (boostStore != null) boostStore.Saving -= WriteBoosts;
+            rushOffer?.Dispose();
+            rush?.Dispose();
+            if (rushStore != null) rushStore.Saving -= WriteRush;
             stateMachine.Changed -= OnStateChanged;
             if (resort != null)
             {
@@ -178,6 +187,7 @@ namespace ResortIsland.Waves
             WaveSaveData saved = store.IsLoaded ? store.Data.wave : null;
             (int nextWave, GameState state) = WaveProgress.Resume(saved);
             savedBoosts = saved?.boosts;
+            savedRush = saved?.rush;
 
             WaveScore unclaimed = null;
             if (state == GameState.WaveComplete)
@@ -234,7 +244,7 @@ namespace ResortIsland.Waves
 
         private void OnApplicationPause(bool paused)
         {
-            if (!paused || boosts?.Snapshot() == null)
+            if (!paused || (boosts?.Snapshot() == null && rush?.Snapshot() == null))
                 return;
 
             SaveStore store = SaveStore.Shared;
@@ -248,6 +258,45 @@ namespace ResortIsland.Waves
             {
                 Debug.LogError("[WaveController] Saving the boosts failed: " + e.Message);
             }
+        }
+
+        private void BindRush()
+        {
+            if (rush == null) return;
+            rush.Restore(savedRush);
+            rushStore = SaveStore.Shared;
+            rushStore.Saving += WriteRush;
+            if (resort == null) return;
+
+            var actions = new ResortRushActions(resort, IslandBuildings, Buildings, boosts);
+            rushOffer = new RushOffer(stateMachine, rush, RushOfferCard.Create(), actions,
+                text => { if (ToastView.Instance != null) ToastView.Instance.Show(text); });
+        }
+
+        private void WriteRush(SaveData data)
+        {
+            if (data?.wave != null && rush != null)
+                data.wave.rush = rush.Snapshot();
+        }
+
+        private IEnumerable<RushTarget> UnstaffedBuildings()
+        {
+            if (Buildings == null || resort == null)
+                return Enumerable.Empty<RushTarget>();
+
+            List<BuildingDefinition> order = configs?.Buildings?.Buildings;
+            int Rank(PlacedBuilding building)
+            {
+                string id = building.Config != null ? building.Config.Id : null;
+                int index = order != null ? order.FindIndex(definition => definition != null && definition.Id == id) : -1;
+                return index < 0 ? int.MaxValue : index;
+            }
+
+            return IslandBuildings()
+                .Where(entry => entry.Index < Buildings.CountFor(entry.NeedId) && !resort.HasWorkerAtBuilding(entry.Building))
+                .OrderBy(entry => Rank(entry.Building))
+                .Select(entry => new RushTarget(entry.NeedId, entry.Index))
+                .ToList();
         }
 
         private bool TrySpendEnergy(int amount) => economy != null && economy.TrySpendEnergy(amount);
@@ -449,7 +498,9 @@ namespace ResortIsland.Waves
                 needId => ActiveNeeds().Contains(needId),
                 configs.WaveSystem.BottleneckThreshold, configs.WaveSystem.BottleneckHysteresisS);
             NeedStates.Changed += LogNeedState;
-            needsProgress = new WaveNeedsProgress(stateMachine, Buildings);
+            if (configs.WaveSystem.Rush != null)
+                rush = new WaveRush(stateMachine, () => Arrivals.Current, configs.WaveSystem.Rush, UnstaffedBuildings);
+            needsProgress = new WaveNeedsProgress(stateMachine, Buildings, needId => rush != null ? rush.Added(needId) : 0);
             waveWaits = new WaveWaits(stateMachine, WaveRating.From(configs), Buildings);
             IBackendClient client = new UnityBackendClient();
             waveScoreReport = new WaveScoreReport(stateMachine, waveWaits, new WaveResultReporter(client, new AnonymousPlayerAuth(client, new PlayerPrefsTokenStore())));

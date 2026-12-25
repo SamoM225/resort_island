@@ -60,7 +60,7 @@ namespace ResortIsland.Waves
                     rows.Add(new NeedRowState(
                         DisplayName(need.NeedId),
                         progress.Served(need.NeedId),
-                        need.Units,
+                        need.Units + progress.Added(need.NeedId),
                         progress.Queue(need.NeedId),
                         needState,
                         need.NeedId));

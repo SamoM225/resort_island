@@ -44,6 +44,14 @@ namespace ResortIsland.Waves
             return ArriveAt(needId, list, bestIndex, null);
         }
 
+        public ServiceTicket ArriveAt(string needId, int index)
+        {
+            if (needId == null || !byNeed.TryGetValue(needId, out List<BuildingService> list) || index < 0 || index >= list.Count)
+                throw new ArgumentException($"Need \"{needId}\" has no building number {index}.", nameof(needId));
+
+            return ArriveAt(needId, list, index, null);
+        }
+
         /// Creates a unit tracked by a caller-provided identity and returns the owning service.
         public BuildingService Arrive(string needId, object identity)
         {
