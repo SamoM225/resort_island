@@ -1,3 +1,4 @@
+using ResortIsland.Characters;
 using ResortIsland.Resort;
 using ResortIsland.Save;
 using ResortIsland.UI;
@@ -15,6 +16,7 @@ namespace ResortIsland.Tutorial
 
         public const string WorkerMoved = "worker_moved";
         public const string WorkersOpened = "workers_opened";
+        public const string WorkerAssignmentStep = "move_worker";
 
         private WaveController waves;
         private ResortManager resort;
@@ -24,6 +26,8 @@ namespace ResortIsland.Tutorial
         private TutorialStep held;
         private bool paused;
         private float scaleBeforePause = 1f;
+        private WorkerAI highlightedWorker;
+        private PlacedBuilding highlightedBuilding;
 
         public TutorialStep Current => runner?.Current;
 
@@ -85,10 +89,15 @@ namespace ResortIsland.Tutorial
         {
             if (runner == null) return;
             if (!runner.Finished) runner.Tick(Time.deltaTime);
+            RefreshWorkerAssignmentHighlights();
             Present();
         }
 
-        private void OnStepChanged(TutorialStep _) => Present();
+        private void OnStepChanged(TutorialStep _)
+        {
+            RefreshWorkerAssignmentHighlights();
+            Present();
+        }
 
         // Shows the runner's step, unless a menu or sheet covers the game (TutorialBlockers): then the step
         // waits off the screen, the game runs, and the step comes back when the menu is closed.
@@ -96,6 +105,9 @@ namespace ResortIsland.Tutorial
         {
             if (view == null || runner == null) return;
             TutorialStep step = runner.Current;
+            if (step != null && step.Id == WorkerAssignmentStep &&
+                (highlightedWorker == null || highlightedBuilding == null))
+                step = null;
             if (step != null && TutorialBlockers.Any())
             {
                 if (!ReferenceEquals(held, step)) Debug.Log($"[Tutorial] Step \"{step.Id}\" waits until the open menu is closed.");
@@ -121,6 +133,68 @@ namespace ResortIsland.Tutorial
             if (step.Pause) Pause();
             else Resume();
             Debug.Log($"[Tutorial] Step \"{step.Id}\".");
+        }
+
+        private void RefreshWorkerAssignmentHighlights()
+        {
+            if (runner?.Current?.Id != WorkerAssignmentStep || resort == null)
+            {
+                ClearWorkerAssignmentHighlights();
+                return;
+            }
+            if (TutorialBlockers.Any())
+            {
+                ClearWorkerAssignmentHighlights();
+                return;
+            }
+
+            WorkerAI worker = resort.SelectedWorker;
+            if (worker == null || worker.IsOnBreak)
+            {
+                worker = null;
+                foreach (GameObject workerObject in resort.Workers)
+                {
+                    WorkerAI candidate = workerObject != null ? workerObject.GetComponent<WorkerAI>() : null;
+                    if (candidate == null || candidate.IsOnBreak) continue;
+                    worker = candidate;
+                    break;
+                }
+            }
+
+            PlacedBuilding building = null;
+            foreach (PlacedBuilding candidate in resort.BuildingList)
+            {
+                if (candidate == null || resort.HasWorkerAtBuilding(candidate)) continue;
+                building = candidate;
+                break;
+            }
+
+            if (worker == null || building == null)
+            {
+                ClearWorkerAssignmentHighlights();
+                return;
+            }
+
+            if (highlightedWorker != worker)
+            {
+                if (highlightedWorker != null) highlightedWorker.SetTutorialHighlighted(false);
+                highlightedWorker = worker;
+                if (highlightedWorker != null) highlightedWorker.SetTutorialHighlighted(true);
+            }
+            if (highlightedBuilding != building)
+            {
+                if (highlightedBuilding != null) highlightedBuilding.SetTutorialHighlighted(false);
+                highlightedBuilding = building;
+                if (highlightedBuilding != null) highlightedBuilding.SetTutorialHighlighted(true);
+            }
+        }
+
+        private void ClearWorkerAssignmentHighlights()
+        {
+            if (highlightedWorker != null) highlightedWorker.SetTutorialHighlighted(false);
+            if (highlightedBuilding != null) highlightedBuilding.SetTutorialHighlighted(false);
+            highlightedWorker = null;
+            highlightedBuilding = null;
         }
 
         private void Pause()
@@ -155,6 +229,7 @@ namespace ResortIsland.Tutorial
         private void OnDestroy()
         {
             Resume();
+            ClearWorkerAssignmentHighlights();
             if (runner != null) runner.Changed -= OnStepChanged;
             if (resort != null) resort.Moved -= OnWorkerMoved;
             runner?.Dispose();

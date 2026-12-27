@@ -9,9 +9,8 @@ namespace ResortIsland.UI
 {
     /// The tutorial card: title, text and a button, beside the element the step points at. The element gets a
     /// pulsing frame and an arrow from the card; everything else is dimmed ("dim": false only drops the shade)
-    /// and takes no taps. Taps on the element go through only on a task step (press Workers, drag a worker,
-    /// Start Wave); on a step that just explains it, only the card's button works. Same canvas size and look
-    /// as the Guest needs panel.
+    /// and normally takes no taps. Task steps can opt into outside taps for game actions. Taps on the target
+    /// go through only on a task step; on an acknowledge step only the card's button works.
     public sealed class TutorialView : MonoBehaviour, ITutorialView
     {
         private const float CardWidth = 300f;
@@ -67,8 +66,9 @@ namespace ResortIsland.UI
             buttonText.text = string.IsNullOrEmpty(shown.Button) ? "OK" : shown.Button;
             // "Got it" is the way on; a skip button on a task step is the quiet way out
             SetShape(buttonImage, shown.IsAcknowledge ? Green : Muted, Ink, 10f, 2.5f);
-            // "dim": false only takes the shade away; the screen outside the target still takes no taps
+            // "dim": false only takes the shade away; task steps opt in separately to outside taps
             foreach (Image dim in dimImages) dim.color = shown.Dim ? Dim : Color.clear;
+            foreach (Image dim in dimImages) dim.raycastTarget = !shown.AllowOutsideTaps;
             LayoutCard();
             shownAt = Time.unscaledTime;
             canvas.enabled = true;

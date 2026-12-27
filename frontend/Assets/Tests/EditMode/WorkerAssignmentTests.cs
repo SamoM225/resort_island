@@ -62,6 +62,42 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void TutorialHighlights_AreTemporaryAndDoNotChangeWorkerSelection()
+        {
+            WorkerAI worker = CreateWorker();
+            typeof(WorkerAI).GetMethod("EnsureSelectionOutline", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(worker, null);
+            SpriteRenderer outline = worker.transform.Find("WorkerSelectionOutline").GetComponent<SpriteRenderer>();
+
+            worker.SetTutorialHighlighted(true);
+            Assert.IsTrue(outline.enabled);
+            worker.SetTutorialHighlighted(false);
+            Assert.IsFalse(outline.enabled);
+
+            worker.SetSelected(true);
+            worker.SetTutorialHighlighted(true);
+            worker.SetTutorialHighlighted(false);
+            Assert.IsTrue(outline.enabled, "the normal selected state survives tutorial cleanup");
+            worker.SetSelected(false);
+            Assert.IsFalse(outline.enabled);
+        }
+
+        [Test]
+        public void BuildingTutorialHighlight_CanBeCleared()
+        {
+            PlacedBuilding building = CreateBuilding();
+            building.gameObject.AddComponent<SpriteRenderer>();
+
+            building.SetTutorialHighlighted(true);
+            Transform highlight = building.transform.Find("BuildingTutorialHighlight");
+            Assert.IsNotNull(highlight);
+            Assert.IsTrue(highlight.GetComponent<SpriteRenderer>().enabled);
+
+            building.SetTutorialHighlighted(false);
+            Assert.IsFalse(highlight.GetComponent<SpriteRenderer>().enabled);
+        }
+
+        [Test]
         public void ReassignSelectedWorker_IsImmediateAndBreakRejectionDoesNotMutate()
         {
             PlacedBuilding source = CreateBuilding();
@@ -106,7 +142,14 @@ namespace ResortIsland.Tests
             typeof(ResortManager).GetField("grid", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(resort, resort.gameObject.AddComponent<Grid>());
             var moved = new List<string>();
-            resort.Moved += need => moved.Add(need);
+            bool assignmentCommittedWhenEventRaised = false;
+            resort.Moved += need =>
+            {
+                moved.Add(need);
+                assignmentCommittedWhenEventRaised = mover.AssignedBuilding == empty &&
+                                                    resort.WorkerAt(empty) == mover &&
+                                                    resort.WorkerAt(first) == null;
+            };
 
             Assert.IsFalse(resort.MoveWorker(mover, second), "the second building has a worker");
             Assert.IsFalse(resort.MoveWorker(mover, first), "already there");
@@ -118,6 +161,7 @@ namespace ResortIsland.Tests
             Assert.IsNull(resort.WorkerAt(first));
             Assert.AreEqual(2, resort.WorkerCount);
             Assert.AreEqual(1, moved.Count);
+            Assert.IsTrue(assignmentCommittedWhenEventRaised, "the assignment event is raised after state is committed");
         }
 
         private PlacedBuilding CreateBuilding()

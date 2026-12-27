@@ -76,9 +76,10 @@ namespace ResortIsland.Tests
             TutorialStep move = script.Steps.Find(step => step.Id == "move_worker");
             Assert.IsNotNull(move);
             Assert.AreEqual(TutorialController.WorkerMoved, move.SignalName);
-            Assert.IsFalse(move.IsAcknowledge, "the panel takes the drag: a task step leaves the target usable");
+            Assert.IsFalse(move.IsAcknowledge, "worker and building taps are gameplay actions, not acknowledgements");
             Assert.IsFalse(move.Pause);
             Assert.IsTrue(move.HasButton, "a way out when no building is free");
+            Assert.IsTrue(move.AllowOutsideTaps, "the island worker and building controls must remain usable");
 
             Assert.AreEqual(GameState.WaveIncoming, script.Steps.Find(step => step.Id == "start_wave")?.CompleteState);
         }
@@ -160,6 +161,24 @@ namespace ResortIsland.Tests
 
             Assert.IsTrue(runner.Finished);
             Assert.IsTrue(progress.finished);
+        }
+
+        [Test]
+        public void WorkerAssignmentStep_CompletesOnlyOnTheMoveSignal()
+        {
+            const string json = @"{ ""steps"": [
+                { ""id"": ""move_worker"", ""state"": ""AwaitingWave"", ""complete"": ""signal:worker_moved"", ""pause"": false, ""title"": ""Move"", ""button"": ""Skip"" }
+            ] }";
+            Start(json);
+
+            Assert.AreEqual("move_worker", runner.Current?.Id);
+            Assert.IsFalse(runner.Acknowledge(), "the instruction card cannot complete an assignment step");
+            Assert.IsFalse(runner.Signal("worker_selected"), "selecting a worker is not an assignment");
+            Assert.IsFalse(runner.Signal("building_tapped"), "tapping a building is not an assignment");
+            Assert.IsTrue(runner.Signal(TutorialController.WorkerMoved));
+            CollectionAssert.Contains(progress.completed, "move_worker");
+            Assert.IsFalse(runner.Signal(TutorialController.WorkerMoved), "repeated events cannot complete it twice");
+            Assert.AreEqual(1, saves);
         }
 
         [Test]

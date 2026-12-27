@@ -79,6 +79,33 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void SaveThenLoad_KeepsWorkerTutorialCompletion()
+        {
+            SaveSystem system = CreateSystem();
+            SaveData data = SaveData.CreateNew(config);
+            data.tutorial.completed.Add("move_worker");
+            system.Save(data);
+
+            SaveData loaded = CreateSystem().Load(config).Data;
+
+            CollectionAssert.Contains(loaded.tutorial.completed, "move_worker");
+            Assert.IsFalse(loaded.tutorial.finished, "active tutorial progress remains unfinished");
+        }
+
+        [Test]
+        public void SaveThenLoad_LeavesAnActiveTutorialStepIncomplete()
+        {
+            SaveSystem system = CreateSystem();
+            system.Save(SaveData.CreateNew(config));
+
+            SaveData loaded = CreateSystem().Load(config).Data;
+
+            CollectionAssert.DoesNotContain(loaded.tutorial.completed, "move_worker");
+            CollectionAssert.DoesNotContain(loaded.tutorial.skipped, "move_worker");
+            Assert.IsFalse(loaded.tutorial.finished);
+        }
+
+        [Test]
         public void Save_WritesSaveAndConfigVersion()
         {
             SetConfigVersion(3);
@@ -251,6 +278,8 @@ namespace ResortIsland.Tests
             Assert.AreEqual(config.StartingEnergy, result.Data.economy.energy);
             Assert.AreEqual(config.StartingResortValue, result.Data.economy.resortValue);
             Assert.AreEqual(config.StartingReputation, result.Data.economy.reputation);
+            Assert.IsNotNull(result.Data.tutorial, "older saves default tutorial progress safely");
+            Assert.IsEmpty(result.Data.tutorial.completed);
         }
 
         [Test]

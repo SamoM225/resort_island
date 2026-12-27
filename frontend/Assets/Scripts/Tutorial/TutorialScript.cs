@@ -31,9 +31,11 @@ namespace ResortIsland.Tutorial
         [JsonProperty("target")] public string Target { get; set; }
         /// The game stands still while the step is shown, so the wave loses nothing.
         [JsonProperty("pause")] public bool Pause { get; set; } = true;
-        /// Dim everything but the target. Only the look: the screen outside the target never takes taps while
-        /// a step is shown, and on an acknowledge step the target does not either (only the card's button).
+        /// Dim everything but the target. By default taps outside it are blocked; action steps may let them
+        /// through with allow_outside_taps. On acknowledge steps only the card's button works.
         [JsonProperty("dim")] public bool Dim { get; set; } = true;
+        /// Let gameplay receive taps outside the target while this task is shown (e.g. worker-to-building moves).
+        [JsonProperty("allow_outside_taps")] public bool AllowOutsideTaps { get; set; }
         [JsonProperty("title")] public string Title { get; set; }
         [JsonProperty("body")] public string Body { get; set; }
         /// Button text of an acknowledge step. On a signal or state step a button skips the step (e.g. "Skip"),
