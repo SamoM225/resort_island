@@ -100,6 +100,7 @@ namespace ResortIsland.UI
 
         public void SetOpen(bool value)
         {
+            if (!value && open && TutorialController.Instance?.Current?.Id == TutorialController.WorkerAssignmentStep) return;
             bool opened = value && !open;
             open = value;
             if (!open) CancelDrag();

@@ -267,6 +267,40 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void WorkersPanel_CannotBeClosedUntilWorkerAssignmentTutorialCompletes()
+        {
+            const string json = @"{ ""steps"": [
+                { ""id"": ""move_worker"", ""state"": ""AwaitingWave"", ""complete"": ""signal:worker_moved"", ""pause"": false, ""title"": ""Move"" }
+            ] }";
+            GameObject controllerObject = new GameObject("Tutorial controller test");
+            GameObject panelObject = new GameObject("Guest needs panel test");
+            TutorialRunner activeRunner = new TutorialRunner(TutorialScript.Parse(json), machine, progress);
+            try
+            {
+                TutorialController controller = controllerObject.AddComponent<TutorialController>();
+                GuestNeedsPanel panel = panelObject.AddComponent<GuestNeedsPanel>();
+                typeof(TutorialController).GetField("runner", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(controller, activeRunner);
+
+                Assert.AreEqual(TutorialController.WorkerAssignmentStep, controller.Current?.Id);
+                panel.SetOpen(true);
+                panel.Toggle();
+                Assert.IsTrue(panel.IsOpen, "the Workers button cannot close the panel during the assignment step");
+                panel.SetOpen(false);
+                Assert.IsTrue(panel.IsOpen, "other close requests cannot hide the panel during the assignment step");
+
+                Assert.IsTrue(activeRunner.Signal(TutorialController.WorkerMoved));
+                panel.Toggle();
+                Assert.IsFalse(panel.IsOpen, "normal panel controls return after a successful assignment");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(panelObject);
+                UnityEngine.Object.DestroyImmediate(controllerObject);
+            }
+        }
+
+        [Test]
         public void AStepNotDoneInItsWaves_IsSkipped()
         {
             Start();
