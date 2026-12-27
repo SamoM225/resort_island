@@ -167,33 +167,63 @@ s `Order` > 100.
 | Vetva | Účel | Čo spustí CI/CD |
 | --- | --- | --- |
 | `feature/*`, `SCRUM-*` | práca na tasku, PR do `develop` | testy BE na PR |
-| `develop` | integrácia | testy → Docker image → deploy BE na **dev** |
+| `develop` | integrácia | testy → Docker image `:development` → server ho stiahne (**dev**), CI počká, kým beží |
 | `release/*`, `hotfix/*` | príprava vydania, PR do `main` | testy BE na PR |
-| `main` | **prod** | testy → image → deploy BE na **prod** + Android build (`.aab` + `.apk`) ako artefakt |
+| `main` | **prod** | testy → image `:production` → server ho stiahne (**prod**) + Android build (`.aab` + `.apk`) ako artefakt, ak je nastavená Unity licencia |
 
 Manuálne spustenie workflowu (Actions → CI/CD → Run workflow) zbehne testy a Android build vybranej vetvy.
+
+## Release
+
+Postup podľa GitFlow (verzia `X.Y.0`, napr. `0.1.0`):
+
+1. Z `develop` vytvor `release/X.Y.0` a nastav verziu hry (`bundleVersion` v `frontend/ProjectSettings/ProjectSettings.asset`). Na release vetve sa už robia len opravy.
+2. PR `release/X.Y.0` → `main`. Po merge CI nasadí BE na prod.
+3. Otaguj merge commit: `git tag -a vX.Y.0 -m "Resort Island X.Y.0"` a `git push origin vX.Y.0`.
+4. Android build:
+   - **v CI** (s Unity licenciou): Actions → CI/CD → Run workflow na `main`. Build spustený samotným pushom beží ešte pred tagom a dostal by verziu `0.0.<počet commitov>`. Po tagu vyjde `X.Y.0`.
+   - **lokálne** (bez licencie v CI): v Unity *Resort Island → Build Android APK (release)*, alebo
+     `Unity.exe -batchmode -quit -projectPath frontend -buildTarget Android -executeMethod ResortIsland.Editor.AndroidReleaseBuild.BuildFromCommandLine -buildVersion X.Y.0 -out build/ResortIsland-X.Y.0.apk`.
+5. GitHub Release `vX.Y.0` s priloženým `.apk`: `gh release create vX.Y.0 build/ResortIsland-X.Y.0.apk`.
+6. Back-merge `main` → `develop` (PR), aby `develop` mal opravy z release vetvy.
+
+versionCode = `major·1000000 + minor·1000 + patch` (rovnako v CI aj v lokálnom builde), takže každá vyššia verzia má vyšší kód.
+
+`main` obsahuje revert PR #20 (8344122), ktorý v `develop` nie je. Pred PR do `main` preto do release vetvy zmerguj `main` stratégiou `ours`: `git merge -s ours origin/main`. Inak by merge do `main` ten revert prehral znova a zmazal veľkú časť projektu. Po prvom release (0.1.0) to už netreba, lebo história `main` je odvtedy súčasťou `develop`.
 
 ## Prostredia
 
 | | Lokálne | dev | prod |
 | --- | --- | --- | --- |
 | BE `APP_ENV` | `local` | `development` | `production` |
-| Databáza | SQLite | PostgreSQL | PostgreSQL |
-| Konfigurácia BE | `backend/.env` z `.env.example` | `.env` na serveri z `backend/deploy/server.env.example` | to isté |
+| Databáza | SQLite | PostgreSQL (Neon, `resort_island`) | PostgreSQL (Neon, `resort_island_prod`) |
+| URL | `http://localhost:8000` | `https://resort-island.majercik.dev` | `https://resort-island-prod.majercik.dev` |
+| Konfigurácia BE | `backend/.env` z `.env.example` | `.env` na serveri | `.env` na serveri |
 | Hra | Editor | Development Build | release build |
 
-V repozitári nie sú žiadne secrets — všetko sa nastavuje env premennými (`.env` lokálne a na serveri, v CI GitHub secrets).
+V repozitári nie sú žiadne secrets — všetko sa nastavuje env premennými (`.env` lokálne a na serveri).
 
-Hra si prostredie vyberá podľa typu buildu (`frontend/Assets/Scripts/Backend/BackendEnvironment.cs`): Editor a Development Build → dev, release build → prod. URL sú v `frontend/Assets/Resources/BackendConfig.asset` (dev = `https://resort-island.majercik.dev`, prod zatiaľ nie je); v Editore sa dá cez `editorOverrideUrl` pripojiť na lokálny BE.
+Hra si prostredie vyberá podľa typu buildu (`frontend/Assets/Scripts/Backend/BackendEnvironment.cs`): Editor a Development Build → dev, release build → prod. URL sú v `frontend/Assets/Resources/BackendConfig.asset`; v Editore sa dá cez `editorOverrideUrl` pripojiť na lokálny BE.
+
+`GET /version` vráti commit, z ktorého beží image (`{"commit": "…", "environment": "production"}`).
 
 ### Server (dev / prod)
 
-Linux s Dockerom a Compose v2. Každé prostredie má vlastný adresár (napr. `/srv/resort-island-dev`, `/srv/resort-island-prod`) s:
+Dev aj prod bežia na jednom domácom serveri (ARM64, Docker), verejne cez Cloudflare tunel (`/etc/cloudflared/config.yml`: `resort-island.majercik.dev` → `localhost:8096`, `resort-island-prod.majercik.dev` → `localhost:8097`). Databázy sú na Neone. Server nie je dostupný zvonku, preto CI nič nenasadzuje cez SSH. Server si nový image stiahne sám (**pull deploy**):
 
-- `.env` — skopírovaný z `backend/deploy/server.env.example` a vyplnený (`APP_KEY`, `DB_PASSWORD`, `APP_URL`, …); ostáva len na serveri,
-- `docker-compose.yml` a `deploy.sh` z `backend/deploy/`.
+- CI pushne image do GHCR s tagom prostredia (`ghcr.io/samom225/resort_island-backend:development` / `:production`, pre `amd64` aj `arm64`, verejný, bez tokenu).
+- systemd timer `resort-island-deploy@<env>.timer` každé 2 minúty spustí `backend/deploy/pull-deploy.sh /srv/resort-island-<env>`. Ak sa image zmenil, skript spustí migrácie a seed, vymení kontajner a overí `/up`. Pri chybe beží ďalej pôvodný kontajner.
+- CI job *Backend · deploy* počká, kým `BACKEND_URL/version` vráti commit behu.
 
-`sh deploy.sh <image>` stiahne image, spustí migrácie a seed, vymení kontajner a overí `/up`. Ak zlyhá ktorýkoľvek krok, skript skončí s chybou; pri chybe stiahnutia image alebo migrácie beží pôvodný kontajner ďalej. HTTPS (reverse proxy pred `APP_PORT`) nie je súčasťou tohto setupu.
+Adresár prostredia (`/srv/resort-island-dev`, `/srv/resort-island-prod`) obsahuje:
+
+- `.env` — konfigurácia aplikácie (vzor `backend/deploy/server.env.example`, `DB_*` na Neon, `APP_URL`, vlastný `APP_KEY`); ostáva len na serveri,
+- `deploy.env` — `IMAGE`, `CONTAINER` a `PORT`,
+- `pull-deploy.sh` z `backend/deploy/`.
+
+Nové prostredie: skopíruj `pull-deploy.sh` do adresára a `resort-island-deploy@.service` + `.timer` do `/etc/systemd/system/`, potom `systemctl daemon-reload && systemctl enable --now resort-island-deploy@<env>.timer`. Log: `journalctl -u resort-island-deploy@<env>`.
+
+Pre server s verejným SSH a vlastnou databázou sú v `backend/deploy/` aj `docker-compose.yml` a `deploy.sh` (`sh deploy.sh <image>`, spúšťa sa ručne).
 
 Image sa dá zostaviť aj ručne: `docker build -t resort-island-backend backend`.
 
@@ -240,8 +270,13 @@ Save v2 (v1 sa pri načítaní zmigruje, `SaveV1ToV2`):
   počas vlny (príchod, vlna, dobeh) hra pokračuje tou istou vlnou od začiatku a čaká na *Start Wave*. Zabitie na
   Wave Complete pred *Claim* ukáže Wave Complete znova s rovnakým výsledkom: v save sú čakania vlny
   (`unclaimedWaits`), z ktorých sa hodnotenie a odmena prepočítajú. Obnova neposiela vlnu na BE ani do analytiky druhýkrát.
+  Počas vlny (príchod, vlna, dobeh) sa celý save navyše ukladá každých `wave_system.autosave_interval_s` sekúnd času vlny
+  (`WaveAutosave`; pauza hry sa nepočíta). Uloženie pomalšie ako 16 ms zapíše do logu varovanie.
 - **`buildingLayout`** — rozloženie budov z *SAVE LAYOUT* / *LOAD LAYOUT* (predtým vlastný `building_layout.json`,
   ten sa pri prvom spustení raz prenesie a premenuje na `.imported`). Existuje jediný save.
+- **`wave.boosts`** — Speed Up rozohranej vlny: ktoré budovy ho už použili a koľko sekúnd im ostáva. Pri prechode appky
+  na pozadie sa uloží hneď. Vlna zabitá uprostred začne znova od začiatku, ale boosty si nechá (zaplatená energia sa
+  nestratí, zvyšný čas sa rozbehne so štartom vlny).
 - Každý zápis savu si vypýta aktuálne hodnoty ekonomiky (`SaveStore.Saving`), takže uloženie postupu vlny po *Claim*
   nikdy nezapíše coins spred *Claim*.
 
@@ -268,6 +303,18 @@ Jeden model na troch miestach, ktoré musia dávať rovnaké čísla: `tools/wav
 **BE overenie:** po vlne hra pošle čakania na `POST /api/v1/me/waves` (`{ wave, waits: { need: [s, …] }, client: { satisfaction, rating, coins, energy } }`, token, 30/min). BE vlnu prepočíta s aktuálnymi configmi, uloží výsledok vrátane energie (`wave_results`) a vráti ho s `matches_client` (coins aj energia sa musia zhodovať). Pri savoch admin vidí *Coins check* a *Energy check*: uložené coins nesmú presiahnuť štartovné + coins z prepočítaných vĺn, energia štartovnú + energiu z prepočítaných vĺn (najviac `max_energy`).
 
 **Napojenie v hre** (keď bude rad pri budovách): pri usadení jednotky `score.RecordWait(need, čakanie)`, na konci vlny `economy.AddCoins(score.Coins)` a `reporter.Report(score)` (`WaveResultReporter`). `WaveScore` je `IWaveResult`, takže ho vie zalogovať aj analytika (`WaveRatingMetric`).
+
+### Speed Up (energy boost)
+
+Počas vlny (príchod aj dobeh) má každá budova nad štítkom miest tlačidlo **Speed Up ⚡3**. Ťuk minie `energy.boost_cost`
+energie a budova obsluhuje `1 ÷ (1 − speed_reduction_pct)`-krát rýchlejšie (0.5 → 2×) počas `speed_duration_s` sekúnd
+času vlny — okamžite aj hostí, ktorí už sedia; počet miest sa nemení. Počas boostu tlačidlo ukazuje `×2 · 12s`, potom
+zmizne (`max_boosts_per_building_per_wave`, ďalšia vlna ho vráti). Pri nedostatku energie ostane sivé: ťuk len ukáže
+toast, vlna beží ďalej (energia nikdy neblokuje). Pauza hry (pozadie, tutoriál) zastaví aj boost, zvyšný čas je v save.
+
+Kód: `BuildingBoosts` (pravidlá, save) a `BuildingService.Boost` (rýchlosť obsluhy), UI `BuildingSpeedUpButtons`.
+Iné časti hry (napr. rush) boostujú cez `WaveController.Boosts.TryBoost(needId, index)` alebo `TryBoost(BuildingService)`;
+výsledok (`BoostResult`) hovorí, či sa podaril, a `BuildingBoosts.MessageFor` dá text pre hráča.
 
 ### Analytika
 
@@ -316,8 +363,10 @@ V admin paneli: zoznam najnovších verzií, detail s rozbaľovacím stromom a h
 | zóna: vlna odomknutia, cena, hodnota rezortu, pracovníci navyše | `unlocks.unlocks[].after_wave`, `cost`, `resort_value`, `workers_added` |
 | chodníky: vlna odomknutia, cena a hodnota rezortu za dlaždicu, rýchlosť hostí | `paths.styles[].unlock_wave`, `levels[].cost_per_tile`, `value_per_tile`, `guest_speed_pct` |
 | počet pracovníkov na štarte | `economy.starting_workers` (+ `workers_added` každej kúpenej zóny) |
+| autosave počas vlny (sekundy času vlny) | `wave_system.autosave_interval_s` |
 | hodnota rezortu za hodnotenie vlny (1★…5★, Perfect) | `economy.resort_value_by_rating` |
 | prah varovania na paneli potrieb (dĺžka radu) | `wave_system.bottleneck_threshold` |
+| Speed Up: cena v energii, skrátenie obsluhy, trvanie, max. počet na budovu za vlnu | `energy.boost_cost`, `speed_reduction_pct`, `speed_duration_s`, `max_boosts_per_building_per_wave` |
 
 Hodnota rezortu len rastie: pripíše sa pri kúpe zóny, pri upgrade budovy, pri položení/vylepšení chodníka (každá nová alebo
 zmenená dlaždica, rovnako ako cena) a pri *Claim* na Wave Complete. Štýl chodníka, ktorý config nepozná, sa nedá postaviť; hra si
@@ -325,9 +374,11 @@ nedomýšľa vlastné hodnoty. Unity má kópiu configov v `frontend/Assets/Reso
 a bez siete) — po zmene súborov v `backend/database/game-configs` ju aktualizuj (*Download all* z lokálneho admin panelu);
 `tools/wave_sim` test zlyhá, ak sa líši. Cache stiahnutých configov bez nových polí sa zahodí a hra použije túto kópiu.
 
-`wave_sim.py` berie počet pracovníkov z configu (`starting_workers` + odomknutia): budovy, na ktoré pracovníci nestačia,
-nechá prázdne tak, aby výsledok bol čo najlepší. Zóny, ktoré pridávajú druhú budovu rovnakého typu (`sunset_bar`,
-`lagoon_pool`), zatiaľ nesimuluje — ani ich budovu, ani ich pracovníka.
+`wave_sim.py` berie počet pracovníkov z configu (`starting_workers` + `workers_added` každej zóny kúpenej hneď, ako sa
+otvorí): budovy, na ktoré pracovníci nestačia, nechá prázdne tak, aby výsledok bol čo najlepší. Zóna, ktorá pridáva druhú
+budovu rovnakého typu (`sunset_bar` = druhý plážový bar, `lagoon_pool` = druhý bazén), pridá do simulácie aj túto budovu
+(s id zóny) a jej pracovníka; budovy jednej potreby majú spoločný dopyt a jednotka ide tam, kde je kratší rad, potom
+viac voľných miest, potom prvá budova — rovnako ako `WaveBuildings.Arrive` v hre. WR7 a WR8 tak platia aj pre ne.
 
 Wave sim v CI kontroluje len súbory v repe. Zmenu z admin panelu over pred playtestom: *Download all* → `python3 tools/wave_sim/wave_sim.py --configs <stiahnutý súbor>` → *Upload*.
 
@@ -343,6 +394,15 @@ Cachovanie: odpoveď sa drží v Laravel cache (zmaže sa pri každom zápise co
 `vSyncCount = 0`, inak ho desktop a Editor ignorujú) a znova po stiahnutí configov, takže zmena v admin paneli platí
 bez novej verzie hry. Overenie na zariadení: Development Build → Unity Profiler (*Attach to Player*) alebo
 `adb shell dumpsys gfxinfo com.DefaultCompany.urp_2d` (aktuálny Android identifier) — frame time má byť okolo 33 ms (30 fps).
+
+**Meranie FPS a odozvy na zariadení (SCRUM-153).** Development Build (a Editor) má vľavo hore riadok `PerfOverlay`:
+`30 fps · max 41 ms · 0 hitches · tap 52 ms (max 80)` — snímky za poslednú sekundu, najpomalší snímok, snímky nad 50 ms
+a čas od ťuku po koniec snímku, ktorý ukazuje jeho efekt (posledný a najhorší). Ťuk na riadok ho zmenší na `fps`.
+Každých 10 s ide do logu súhrn s vlnou a verdiktom (`ok`, alebo `BELOW 30 fps or a tap over 400 ms`):
+`adb logcat -s Unity | grep "\[Perf\]"`. Release build overlay nemá. Postup: Development Build na bežný telefón →
+dohrať po vlnu 8 (počas vlny presúvať pracovníkov, ťukať na budovy, otvárať panel) → do komentára v Jire model telefónu,
+riadky `[Perf]` z vlny 8 a najhorší `tap`. Ťuk sa meria od snímku, v ktorom ho hra prečítala (bez oneskorenia
+dotykovej vrstvy systému, typicky 20–50 ms).
 
 ## Admin panel (Web UI)
 
@@ -361,25 +421,17 @@ Workflow: `.github/workflows/ci-cd.yml`. Chýbajúce nastavenie nechá job spadn
 
 ### Deploy BE
 
-Pri pushi na `develop` / `main` pipeline zostaví image do GHCR, nahrá `docker-compose.yml` + `deploy.sh` do `DEPLOY_PATH` na serveri a spustí `deploy.sh` (migrácie bežia tu). Adresár musí mať pripravený `.env`, viď *Server (dev / prod)*.
+Settings → Environments `development` a `production`, v každom jedna premenná (nie secret):
 
-Settings → Environments → vytvoriť `development` a `production`, v každom:
+| Názov | Hodnota |
+| --- | --- |
+| `BACKEND_URL` | `https://resort-island.majercik.dev` (development), `https://resort-island-prod.majercik.dev` (production) |
 
-| Názov | Typ | Hodnota |
-| --- | --- | --- |
-| `DEPLOY_SSH_HOST` | secret | adresa servera |
-| `DEPLOY_SSH_USER` | secret | používateľ s prístupom k Dockeru |
-| `DEPLOY_SSH_KEY` | secret | privátny SSH kľúč (verejný v `~/.ssh/authorized_keys` na serveri) |
-| `DEPLOY_SSH_KNOWN_HOSTS` | secret, voliteľné | výstup `ssh-keyscan <host>`; bez neho sa host kľúč zoberie automaticky |
-| `DEPLOY_PATH` | variable | absolútna cesta na serveri, napr. `/srv/resort-island-dev` |
-| `DEPLOY_SSH_PORT` | variable, voliteľné | default `22` |
-| `BACKEND_URL` | variable, voliteľné | verejná URL, po deployi sa skontroluje `/up` |
-
-Pre `production` odporúčame v environmente zapnúť *Required reviewers*.
+Deploy nepotrebuje žiadne secrets, server si image sťahuje sám (viď *Server (dev / prod)*).
 
 ### Android build
 
-Repository secrets:
+Bez Unity licencie sa Android build v CI preskočí s varovaním a build sa robí lokálne (viď *Release*). S licenciou nastav repository secrets:
 
 | Názov | Povinné | Popis |
 | --- | --- | --- |
@@ -388,4 +440,4 @@ Repository secrets:
 | `UNITY_SERIAL` | namiesto `UNITY_LICENSE` pri Pro | sériové číslo |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME`, `ANDROID_KEYALIAS_PASS` | pre Google Play | upload keystore (`base64 -i user.keystore`); bez nich sa build podpíše debug kľúčom |
 
-Verzia buildu sa odvodzuje z git tagov (`v0.1.0` na `main`). Výsledné `.aab` a `.apk` sú v behu workflowu v sekcii *Artifacts* (30 dní). Release build sa pripája na prod BE.
+Verzia buildu sa odvodzuje z git tagov (`v0.1.0` na `main`), versionCode = `major·1000000 + minor·1000 + patch`. Výsledné `.aab` a `.apk` sú v behu workflowu v sekcii *Artifacts* (30 dní). Release build sa pripája na prod BE.

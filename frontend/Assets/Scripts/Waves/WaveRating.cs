@@ -59,6 +59,9 @@ namespace ResortIsland.Waves
 
         public bool HasNeed(string needId) => weights.ContainsKey(needId);
 
+        /// <summary>A wait that scores only unit_floor (patience_floor_after_s): a guest the wave never served.</summary>
+        public double WorstWait => patienceFloorAfter;
+
         /// <summary>100 % within patience_grace, then linearly down to unit_floor at patience_floor_after.</summary>
         public double Contribution(double waitSeconds)
         {

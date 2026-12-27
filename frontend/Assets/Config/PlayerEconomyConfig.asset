@@ -15,6 +15,7 @@ MonoBehaviour:
   configVersion: 1
   startingCoins: 1000
   startingGems: 10
+  editorStartingCoins: 20000
   startingEnergy: 82
   maxEnergy: 100
   startingResortValue: 24500

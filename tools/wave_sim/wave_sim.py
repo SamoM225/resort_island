@@ -1,5 +1,6 @@
 import argparse
 import heapq
+from collections import deque
 import itertools
 import json
 import math
@@ -35,6 +36,49 @@ def waits(arrival_times, seats, service_duration):
         heapq.heappush(free_at, start + service_duration)
         result.append(start - arrival)
     return result
+
+
+class _Desk:
+    """One building of a need during a wave: its seats (when each one frees up) and its own queue."""
+
+    def __init__(self, seats, service_duration):
+        self.seats = seats
+        self.service_duration = service_duration
+        self.free_at = [0.0] * seats
+        self.queue = deque()
+
+    def advance(self, time, out):
+        """Seats the waiting units, first come first served, on every seat free by this time."""
+        while self.queue and self.free_at[0] <= time:
+            unit, arrival = self.queue.popleft()
+            start = max(arrival, heapq.heappop(self.free_at))
+            heapq.heappush(self.free_at, start + self.service_duration)
+            out[unit] = start - arrival
+
+    def free_seats(self, time):
+        return sum(1 for free in self.free_at if free <= time)
+
+
+def shared_waits(arrival_times, desks, forced=()):
+    """
+    Waits of the units of one need served by one or more buildings, like WaveBuildings.Arrive in the game: a unit goes
+    to the building with the shortest queue, then the one with the most free seats, then the first one; each building
+    seats its own queue in order. desks: (seats, service_duration) per building; forced: (time, building index) units
+    that go to one building whatever its queue (the rush). Returns the waits in the order of arrival.
+    """
+    desks = [_Desk(seats, duration) for seats, duration in desks]
+    units = sorted([(time, None) for time in arrival_times] + list(forced), key=lambda unit: unit[0])
+    out = {}
+    for unit, (time, target) in enumerate(units):
+        for desk in desks:
+            desk.advance(time, out)
+        if target is None:
+            target = min(range(len(desks)), key=lambda index: (len(desks[index].queue), -desks[index].free_seats(time), index))
+        desks[target].queue.append((unit, time))
+        desks[target].advance(time, out)
+    for desk in desks:
+        desk.advance(math.inf, out)
+    return [out[unit] for unit in range(len(units))]
 
 
 @dataclass(frozen=True)
@@ -128,20 +172,27 @@ def wave_energy(rating, energy):
 
 class Resort:
     def __init__(self, configs):
-        unlock_waves = {unlock["id"]: unlock["after_wave"] for unlock in configs["unlocks"]["unlocks"]}
+        unlocks = configs["unlocks"]["unlocks"]
+        unlock_waves = {unlock["id"]: unlock["after_wave"] for unlock in unlocks}
+        definitions = configs["buildings"]["buildings"]
         self.starting_workers = configs["economy"]["starting_workers"]
-        # Only unlocks whose building is simulated bring their worker along. A zone that adds a second building of
-        # a type (e.g. sunset_bar, a second beach bar) is not simulated yet: neither its building nor its worker.
-        simulated_unlocks = {building["unlock"] for building in configs["buildings"]["buildings"] if building["unlock"]}
-        self.workers_added = [
-            (unlock["after_wave"], unlock["workers_added"])
-            for unlock in configs["unlocks"]["unlocks"]
-            if unlock["id"] in simulated_unlocks
-        ]
+        # every zone is bought as soon as it opens and brings its workers along (like the game: starting_workers +
+        # workers_added of every unlock the player has)
+        self.workers_added = [(unlock["after_wave"], unlock["workers_added"]) for unlock in unlocks]
         self.buildings = [
             Building(building["id"], building["need"], unlock_waves[building["unlock"]] if building["unlock"] else 0)
-            for building in configs["buildings"]["buildings"]
+            for building in definitions
         ]
+        # A zone that is not the unlock of its building type adds one more building of that type (sunset_bar = a
+        # second beach bar, lagoon_pool = a second pool); its id is the zone's, so it can be left empty on its own.
+        own_unlocks = {building["unlock"] for building in definitions if building["unlock"]}
+        need_of = {building["id"]: building["need"] for building in definitions}
+        for unlock in unlocks:
+            if unlock["id"] in own_unlocks:
+                continue
+            if unlock.get("building") not in need_of:
+                raise ValueError(f"Unlock {unlock['id']} adds building {unlock.get('building')!r}, which buildings.json does not have.")
+            self.buildings.append(Building(unlock["id"], need_of[unlock["building"]], unlock["after_wave"]))
         self.capacities = [level["capacity"] for level in configs["buildings"]["levels"]]
         self.weights = {need["id"]: need["satisfaction_weight"] for need in configs["needs"]["needs"]}
         self.table = {wave["wave"]: wave["demand"] for wave in configs["waves"]["waves"]}
@@ -154,7 +205,7 @@ class Resort:
         return [building for building in self.buildings if building.unlocked_after_wave < wave]
 
     def workers_in(self, wave):
-        """starting_workers plus the workers of the simulated unlocks bought before this wave (like the game)."""
+        """starting_workers plus the workers of the unlocks bought before this wave (like the game)."""
         return self.starting_workers + sum(added for after_wave, added in self.workers_added if after_wave < wave)
 
     def empty_count(self, wave):
@@ -183,13 +234,17 @@ class WaveSimulator:
         """empty_buildings: ids of the buildings without a worker; the rush of the rush wave hits the first one."""
         demand = self.resort.demand_in(wave)
         rushed = empty_buildings[0] if empty_buildings else None
-        result = {}
+        by_need = {}
         for building in self.resort.buildings_in(wave):
-            unit_arrivals = arrivals(demand[building.need], 0.0, self.rules.wave_timer)
-            if wave == self.rules.rush_wave and building.id == rushed:
-                unit_arrivals += arrivals(self.rules.rush_units, self.rules.rush_time, self.rules.rush_duration)
-            duration = self.rules.service_duration(staffed=building.id not in empty_buildings)
-            result[building.need] = waits(unit_arrivals, capacity, duration)
+            by_need.setdefault(building.need, []).append(building)
+        result = {}
+        for need, buildings in by_need.items():
+            desks = [(capacity, self.rules.service_duration(staffed=building.id not in empty_buildings)) for building in buildings]
+            forced = []
+            for index, building in enumerate(buildings):
+                if wave == self.rules.rush_wave and building.id == rushed:
+                    forced += [(time, index) for time in arrivals(self.rules.rush_units, self.rules.rush_time, self.rules.rush_duration)]
+            result[need] = shared_waits(arrivals(demand[need], 0.0, self.rules.wave_timer), desks, forced)
         return result
 
     def satisfaction(self, wave, capacity, empty_buildings):

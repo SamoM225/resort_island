@@ -96,6 +96,8 @@ namespace ResortIsland.Config
         public float[] RatingThresholds { get; set; }
         public float NewNeedDebutRatio { get; set; }
         public float DemandGrowthPerWave { get; set; }
+        /// <summary>Seconds of wave time between two saves while a wave is played (autosave).</summary>
+        [RequiredInConfigs] public float AutosaveIntervalS { get; set; }
         public RushConfig Rush { get; set; }
     }
 
@@ -109,10 +111,13 @@ namespace ResortIsland.Config
 
     public class EnergyConfig
     {
-        public int BoostCost { get; set; }
-        public float SpeedReductionPct { get; set; }
-        public float SpeedDurationS { get; set; }
-        public int MaxBoostsPerBuildingPerWave { get; set; }
+        /// <summary>Energy one Speed Up costs.</summary>
+        [RequiredInConfigs] public int BoostCost { get; set; }
+        /// <summary>How much shorter a boosted service is (0.5 = half the time, twice the speed).</summary>
+        [RequiredInConfigs] public float SpeedReductionPct { get; set; }
+        /// <summary>Seconds of wave time a Speed Up lasts.</summary>
+        [RequiredInConfigs] public float SpeedDurationS { get; set; }
+        [RequiredInConfigs] public int MaxBoostsPerBuildingPerWave { get; set; }
         public int[] DropByRating { get; set; }
     }
 

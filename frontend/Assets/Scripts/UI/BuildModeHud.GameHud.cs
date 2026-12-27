@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using ResortIsland.Backend;
 using ResortIsland.Config;
+using ResortIsland.Tutorial;
 using ResortIsland.Waves;
 
 namespace ResortIsland.UI
@@ -48,6 +49,7 @@ namespace ResortIsland.UI
         private Button startWave;
         private Image startWaveImage;
         private Image startWaveShip;
+        private TMP_Text startWaveLabel;
         private bool startWaveReady = true;
         private float barAmount = 1f;
         private RectTransform buildBadge;
@@ -89,6 +91,43 @@ namespace ResortIsland.UI
             BuildToast(parent);
             BuildLayoutActions(parent);
             BuildLayoutDialog(parent);
+            RegisterTutorialTargets();
+        }
+
+        // what the tutorial steps point at (TutorialSteps.json "target")
+        private void RegisterTutorialTargets()
+        {
+            // the icons and the + stick out of the pills, so the frame goes round them too
+            TutorialTargets.Register(TutorialTargets.Coins, StatParts(coinsText));
+            var stats = new List<RectTransform>();
+            stats.AddRange(StatParts(energyText));
+            stats.AddRange(StatParts(valueText));
+            stats.AddRange(StatParts(gemsText));
+            TutorialTargets.Register(TutorialTargets.OtherStats, stats.ToArray());
+            TutorialTargets.Register(TutorialTargets.Forecast, waveCard, () => { if (waveCardHidden) ToggleWaveCard(); });
+            TutorialTargets.Register(TutorialTargets.Build, (RectTransform)mainBar.Find("Build"));
+            // the step asks the player to open the panel, so it starts closed
+            TutorialTargets.Register(TutorialTargets.Workers, (RectTransform)mainBar.Find("Workers"),
+                () => { if (GuestNeedsPanel.Instance != null) GuestNeedsPanel.Instance.SetOpen(false); });
+            // the guest needs panel from the step before would cover the button, so it closes here too
+            TutorialTargets.Register(TutorialTargets.StartWave, (RectTransform)mainBar.Find("Start Wave"),
+                () => { if (GuestNeedsPanel.Instance != null) GuestNeedsPanel.Instance.SetOpen(false); });
+
+            // the tutorial waits while the build menu or the layout actions cover the game
+            TutorialBlockers.Register(this, () => open ||
+                (layoutActions != null && layoutActions.gameObject.activeInHierarchy) ||
+                (layoutDialog != null && layoutDialog.gameObject.activeInHierarchy));
+        }
+
+        // a stat pill with its icon and + button (NewStat); the pill comes first
+        private static RectTransform[] StatParts(TMP_Text value)
+        {
+            var parts = new List<RectTransform>();
+            if (value == null || !(value.transform.parent is RectTransform pill)) return parts.ToArray();
+            parts.Add(pill);
+            foreach (string part in new[] { "Icon", "Add" })
+                if (pill.Find(part) is RectTransform rect) parts.Add(rect);
+            return parts.ToArray();
         }
 
         /// Start Wave and the forecast move from the old scene UI here; the Workers button replaces the old
@@ -111,7 +150,9 @@ namespace ResortIsland.UI
         /// While the build menu is open the bar slides away (Animate) and the wave card hides.
         private void SetGameHudForBuildMode(bool building)
         {
-            waveCard.gameObject.SetActive(!building && !waveCardHidden);
+            waveCard.gameObject.SetActive(!building && !waveCardHidden && !WaveTimerHud.Showing);
+            if (GuestNeedsPanel.Instance != null) GuestNeedsPanel.Instance.SetHidden(building);
+            if (WaveTimerHud.Instance != null) WaveTimerHud.Instance.SetHidden(building);
             toast.gameObject.SetActive(false);
             if (building && layoutActions != null)
                 layoutActions.gameObject.SetActive(false);
@@ -121,6 +162,15 @@ namespace ResortIsland.UI
 
         private void RefreshGameHud()
         {
+            // during a wave the wave timer takes the top-left corner and the forecast card is not needed
+            bool waveTimer = WaveTimerHud.Showing;
+            // a modal screen (Wave Complete, the final screen) takes the whole screen: its title sits up there
+            bool modal = ModalScreens.Open > 0;
+            bool stats = !waveTimer && !modal;
+            if (statsRow.gameObject.activeSelf != stats) statsRow.gameObject.SetActive(stats);
+            bool card = !open && !waveCardHidden && !waveTimer && !modal;
+            if (waveCard.gameObject.activeSelf != card) waveCard.gameObject.SetActive(card);
+
             if (economy != null)
             {
                 coinsText.text = economy.Coins.ToString("N0");
@@ -133,8 +183,10 @@ namespace ResortIsland.UI
             if (ready != startWaveReady)
             {
                 startWaveReady = ready;
-                startWaveImage.color = ready ? Color.white : new Color(0.62f, 0.66f, 0.7f, 1f);
-                startWaveShip.color = ready ? Color.white : new Color(1f, 1f, 1f, 0.55f);
+                // not ready (a wave runs, its result waits): clearly grey, so End wave / Claim is the action
+                startWaveImage.color = ready ? Color.white : new Color(0.45f, 0.47f, 0.5f, 0.85f);
+                startWaveShip.color = ready ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+                if (startWaveLabel != null) startWaveLabel.alpha = ready ? 1f : 0.55f;
             }
 
             int fresh = NewBuildingCount();
@@ -159,7 +211,8 @@ namespace ResortIsland.UI
 
         private void ToggleNeeds()
         {
-            if (needsPanel != null) needsPanel.Toggle();
+            if (GuestNeedsPanel.Instance != null) GuestNeedsPanel.Instance.Toggle();
+            else if (needsPanel != null) needsPanel.Toggle();
             else ShowToast("There is no workers panel in this scene");
         }
 
@@ -371,7 +424,7 @@ namespace ResortIsland.UI
         private void ToggleWaveCard()
         {
             waveCardHidden = !waveCardHidden;
-            waveCard.gameObject.SetActive(!waveCardHidden && !open);
+            waveCard.gameObject.SetActive(!waveCardHidden && !open && !WaveTimerHud.Showing);
         }
 
         private void ShowToast(string text)
@@ -634,7 +687,7 @@ namespace ResortIsland.UI
             startWave.transition = Selectable.Transition.None;
             circle.gameObject.AddComponent<UiPress>();
 
-            TMP_Text text = NewText("Label", item, "Start Wave", 30f, Color.white, TextAlignmentOptions.Bottom);
+            TMP_Text text = startWaveLabel = NewText("Label", item, "Start Wave", 30f, Color.white, TextAlignmentOptions.Bottom);
             Place((RectTransform)text.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(40f, 38f), new Vector2(0.5f, 0f));
             Outlined(text);
         }

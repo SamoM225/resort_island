@@ -15,6 +15,14 @@ def fixture_configs():
     return wave_sim.load_configs(FIXTURE)
 
 
+def build_document_configs():
+    """The prototype of the build document: two unlocks (pool, bungalows), no zone with a second building."""
+    configs = copy.deepcopy(fixture_configs())
+    own = {building["unlock"] for building in configs["buildings"]["buildings"] if building["unlock"]}
+    configs["unlocks"]["unlocks"] = [unlock for unlock in configs["unlocks"]["unlocks"] if unlock["id"] in own]
+    return configs
+
+
 def write_config_directory(configs, directory):
     for key, data in configs.items():
         (Path(directory) / f"{key}.json").write_text(json.dumps({"version": 1, "data": data}), encoding="utf-8")
@@ -58,6 +66,33 @@ class QueueTests(unittest.TestCase):
         self.assertEqual([0, 0, 0, 10], wave_sim.waits([0, 0, 0, 0], 3, 10))
         self.assertEqual([0, 5], wave_sim.waits([0, 5], 1, 10))
 
+    def test_one_building_shares_nothing(self):
+        for times, seats, duration in (([0, 0, 0, 0], 3, 10), ([0, 5], 1, 10), ([1, 2, 2.5, 7, 7, 8, 30], 2, 12 / 0.33)):
+            self.assertEqual(wave_sim.waits(times, seats, duration), wave_sim.shared_waits(times, [(seats, duration)]))
+
+    def test_a_unit_goes_to_the_building_with_the_shorter_queue(self):
+        # one seat each: the 1st unit takes bar A, the 2nd the free bar B, the 3rd waits at A (tie, the first one)
+        self.assertEqual([0, 0, 10], wave_sim.shared_waits([0, 0, 0], [(1, 10), (1, 10)]))
+        # a slow bar A: its queue does not matter, only its length (like WaveBuildings.Arrive in the game)
+        self.assertEqual([0, 0, 30, 10], wave_sim.shared_waits([0, 0, 0, 0], [(1, 30), (1, 10)]))
+
+    def test_with_equal_queues_a_unit_goes_to_the_building_with_more_free_seats(self):
+        # bar A has one seat, bar B three: the 2nd unit takes B (2 seats free) instead of waiting at A
+        self.assertEqual([0, 0, 0, 0, 10], wave_sim.shared_waits([0, 0, 0, 0, 0], [(1, 10), (3, 10)]))
+
+    def test_a_seat_free_at_the_arrival_counts_as_free(self):
+        self.assertEqual([0, 0, 0], wave_sim.shared_waits([0, 0, 10], [(1, 10), (1, 10)]))
+
+    def test_forced_units_go_to_their_building(self):
+        # the rush hits bar B even though bar A is free
+        self.assertEqual([0, 10, 20], wave_sim.shared_waits([], [(1, 10), (1, 10)], [(0, 1), (0, 1), (0, 1)]))
+
+    def test_second_buildings_serve_more_units_at_once(self):
+        times = wave_sim.arrivals(28, 0.0, 60.0)
+        one = sum(wave_sim.shared_waits(times, [(3, 36.4)]))
+        two = sum(wave_sim.shared_waits(times, [(3, 36.4), (3, 12)]))
+        self.assertLess(two, one)
+
 
 class ResortTests(unittest.TestCase):
     def setUp(self):
@@ -71,14 +106,33 @@ class ResortTests(unittest.TestCase):
         self.assertEqual({4, 7}, self.resort.debut_waves())
 
     def test_workers_are_starting_workers_plus_workers_of_bought_unlocks(self):
-        self.assertEqual([2, 2, 2, 3, 3, 3, 4, 4], [self.resort.workers_in(wave) for wave in range(1, 9)])
-        self.assertEqual([1] * 8, [self.resort.empty_count(wave) for wave in range(1, 9)])
+        # pool after wave 3, sunset_bar after 5, bungalows after 6, lagoon_pool after 7
+        self.assertEqual([2, 2, 2, 3, 3, 4, 5, 6], [self.resort.workers_in(wave) for wave in range(1, 9)])
+        self.assertEqual([1] * 8, [self.resort.empty_count(wave) for wave in range(1, 9)], "always one building more than workers")
 
-    def test_zone_with_a_second_building_is_not_simulated_nor_its_worker(self):
+    def test_zones_with_a_second_building_add_it_with_its_worker(self):
+        ids = [building.id for building in self.resort.buildings_in(8)]
+
+        self.assertEqual(["reception", "restaurant", "beachbar", "pool", "bungalows", "sunset_bar", "lagoon_pool"], ids)
+        self.assertEqual(["drinks", "relax"], [b.need for b in self.resort.buildings_in(8) if b.id in ("sunset_bar", "lagoon_pool")])
+        self.assertNotIn("sunset_bar", [building.id for building in self.resort.buildings_in(5)])
+        self.assertIn("sunset_bar", [building.id for building in self.resort.buildings_in(6)])
+
+    def test_a_second_building_shares_the_demand_of_its_need(self):
+        simulator = wave_sim.WaveSimulator(self.resort, wave_sim.WaveRules(fixture_configs()["wave_system"]))
+        demand = self.resort.demand_in(6)
+
+        waits = simulator.unit_waits(6, self.resort.capacities[0], ("restaurant",))
+
+        self.assertEqual(demand["drinks"], len(waits["drinks"]), "both bars serve the drinks units, each unit once")
+        self.assertEqual(set(demand), set(waits))
+
+    def test_a_zone_of_an_unknown_building_fails(self):
         configs = copy.deepcopy(fixture_configs())
-        configs["unlocks"]["unlocks"].append({"id": "second_bar", "after_wave": 1, "cost": 100, "building": "beachbar", "workers_added": 1})
+        configs["unlocks"]["unlocks"].append({"id": "spa_zone", "after_wave": 1, "cost": 100, "building": "spa", "workers_added": 1})
 
-        self.assertEqual([2, 2, 2, 3], [wave_sim.Resort(configs).workers_in(wave) for wave in range(1, 5)])
+        with self.assertRaises(ValueError):
+            wave_sim.Resort(configs)
 
     def test_more_starting_workers_leave_no_building_empty(self):
         configs = copy.deepcopy(fixture_configs())
@@ -102,7 +156,7 @@ class ResortTests(unittest.TestCase):
 
 class SimulationTests(unittest.TestCase):
     def test_matches_results_in_build_document(self):
-        reports = wave_sim.evaluate(fixture_configs())
+        reports = wave_sim.evaluate(build_document_configs())
 
         self.assertEqual(
             ["Perfect", "4*", "4*", "Perfect", "4*", "4*", "5*", "3*"],
@@ -116,10 +170,18 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual([3, 5, 6, 8], [wave for wave, report in reports.items() if report.wr7_applies])
 
     def test_too_fast_empty_building_violates_wr7(self):
-        configs = copy.deepcopy(fixture_configs())
+        configs = build_document_configs()
         configs["wave_system"]["utilization_empty"] = 0.9
 
         self.assertTrue(any(report.wr7_violated for report in wave_sim.evaluate(configs)))
+
+    def test_a_too_early_second_bar_violates_wr7(self):
+        # a second beach bar after wave 2 with two workers leaves no building empty in wave 3
+        configs = wave_sim.load_configs(wave_sim.DEFAULT_CONFIGS)
+        sunset_bar = next(unlock for unlock in configs["unlocks"]["unlocks"] if unlock["id"] == "sunset_bar")
+        sunset_bar.update(after_wave=2, workers_added=2)
+
+        self.assertIn(3, [report.wave for report in wave_sim.evaluate(configs) if report.wr7_violated])
 
     def test_too_slow_service_violates_wr8(self):
         configs = copy.deepcopy(fixture_configs())
@@ -148,7 +210,14 @@ class CommandLineTests(unittest.TestCase):
             self.assertEqual(fixture_configs(), wave_sim.load_configs(directory))
 
     def test_exits_with_success_when_rules_hold(self):
-        self.assertEqual(0, run_cli(fixture_configs()))
+        self.assertEqual(0, run_cli(build_document_configs()))
+
+    def test_the_backend_configs_hold_the_rules_with_every_zone(self):
+        reports = wave_sim.evaluate(wave_sim.load_configs(wave_sim.DEFAULT_CONFIGS))
+
+        self.assertEqual([], [r.wave for r in reports if r.wr7_violated or r.wr8_violated])
+        self.assertIn("sunset_bar", {b for r in reports for b in r.no_intervention.empty_buildings + r.fully_upgraded.empty_buildings},
+                      "the zone buildings are simulated")
 
     def test_exits_with_failure_on_violation(self):
         configs = copy.deepcopy(fixture_configs())

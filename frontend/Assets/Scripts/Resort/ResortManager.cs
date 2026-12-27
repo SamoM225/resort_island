@@ -60,6 +60,10 @@ namespace ResortIsland.Resort
         public PathStyleCatalog PathStyles => pathStyles;
         public IReadOnlyList<GameObject> Workers => workers;
         public IslandLayout Layout => layout;
+        public Grid Grid => grid;
+        public IslandGenerator Island => islandGenerator;
+        /// The pier the main path starts from (null when the scene has none).
+        public Pier Pier => pier;
         public event Action<string> Moved;
         /// A building was built on a site, or a zone was unlocked: site markers and menus refresh.
         public event Action SitesChanged;
@@ -178,6 +182,9 @@ namespace ResortIsland.Resort
                 if (plots == null) plots = gameObject.AddComponent<SitePlots>();
                 plots.Init(this);
             }
+            IslandVegetation vegetation = GetComponent<IslandVegetation>();
+            if (vegetation == null) vegetation = gameObject.AddComponent<IslandVegetation>();
+            vegetation.Init(this);
             IsReady = true;
         }
 
@@ -511,6 +518,15 @@ namespace ResortIsland.Resort
                 if (site != null && site.Building != null)
                     entrances.Add(new KeyValuePair<string, Vector3Int>(site.Id, site.Entrance));
             siteRoutes = SiteRoutes.Plan(entrances, hubCells, IsRouteGround);
+        }
+
+        /// Cells the predefined paths use now or later: the hub (plaza and main path from the pier) and the planned
+        /// path of every site, built or not. Empty until the paths are ready.
+        public IEnumerable<Vector3Int> PlannedPathCells()
+        {
+            foreach (Vector3Int cell in hubCells) yield return cell;
+            if (siteRoutes == null) yield break;
+            foreach (Vector3Int cell in siteRoutes.AllCells()) yield return cell;
         }
 
         // land a planned path may cross: free land outside the lots (built buildings stand on lots)
@@ -1049,25 +1065,50 @@ namespace ResortIsland.Resort
             return false;
         }
 
-        /// A tap on a free building moves the currently selected worker there.
-        public bool ReassignSelectedWorker(PlacedBuilding target)
+        /// The worker assigned to the building, null when it has none.
+        public WorkerAI WorkerAt(PlacedBuilding building)
         {
-            if (target == null || !buildings.Contains(target) || SelectedWorker == null ||
-                SelectedWorker.IsOnBreak)
-                return false;
+            if (building == null) return null;
             foreach (GameObject workerObject in workers)
             {
                 if (workerObject == null) continue;
-                WorkerAI assignedWorker = workerObject.GetComponent<WorkerAI>();
-                if (assignedWorker != null && assignedWorker.AssignedBuilding == target)
-                    return false;
+                WorkerAI worker = workerObject.GetComponent<WorkerAI>();
+                if (worker != null && worker.AssignedBuilding == building) return worker;
             }
+            return null;
+        }
 
-            WorkerAI selectedWorker = SelectedWorker;
-            if (!selectedWorker.Assign(target, FindWorkerSlot(target, selectedWorker)))
+        public int WorkerCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (GameObject workerObject in workers)
+                    if (workerObject != null) count++;
+                return count;
+            }
+        }
+
+        /// A tap on a free building moves the currently selected worker there.
+        public bool ReassignSelectedWorker(PlacedBuilding target) => MoveWorker(SelectedWorker, target);
+
+        /// Moves the worker to a building without a worker. The worker appears next to it at once
+        /// (no walk), so the building is staffed from this moment.
+        public bool MoveWorker(WorkerAI worker, PlacedBuilding target)
+        {
+            if (worker == null || target == null || !buildings.Contains(target) || worker.IsOnBreak ||
+                worker.AssignedBuilding == target || WorkerAt(target) != null)
                 return false;
-            selectedWorker.SetSelected(false);
-            SelectedWorker = null;
+
+            Vector3Int slot = FindWorkerSlot(target, worker);
+            if (!worker.Assign(target, slot))
+                return false;
+            worker.PlaceAt(slot);
+            if (SelectedWorker == worker)
+            {
+                worker.SetSelected(false);
+                SelectedWorker = null;
+            }
             Moved?.Invoke(target.Config != null && target.Config.ServedNeed != null ? target.Config.ServedNeed.Id : null);
             return true;
         }

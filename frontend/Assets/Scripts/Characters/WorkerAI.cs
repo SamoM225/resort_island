@@ -79,6 +79,18 @@ namespace ResortIsland.Characters
             return true;
         }
 
+        /// Puts the worker on the cell at once (a move by the player does not make it walk there).
+        public void PlaceAt(Vector3Int target)
+        {
+            if (resort == null) return;
+            transform.position = resort.CellToWorld(target);
+            cell = target;
+            route.Clear();
+            routeIndex = 0;
+            if (view != null) view.SetState(CharacterState.Rest);
+            ResortSorting.Apply(gameObject);
+        }
+
         public void BeginBreak()
         {
             IsOnBreak = true;

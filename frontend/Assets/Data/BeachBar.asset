@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: BeachBar
   m_EditorClassIdentifier: Assembly-CSharp::ResortIsland.Config.BuildingConfig
   id: beachbar
-  displayName: "Pl\xE1\u017Eov\xFD bar"
+  displayName: Beach Bar
   servedNeed: {fileID: 11400000, guid: 1dd2397fa4beb18439ce47103671cee5, type: 2}
   footprint: {x: 2, y: 2}
   preferShore: 1

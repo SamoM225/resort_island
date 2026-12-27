@@ -310,6 +310,7 @@
                 ],
                 "new_need_debut_ratio": 0.5,
                 "demand_growth_per_wave": 0.25,
+                "autosave_interval_s": 10,
                 "rush": {
                     "wave": 2,
                     "time_s": 45,

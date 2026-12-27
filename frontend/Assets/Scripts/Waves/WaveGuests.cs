@@ -51,7 +51,9 @@ namespace ResortIsland.Waves
                 return;
             }
 
-            ServiceTicket ticket = buildings.Arrive(unit.NeedId);
+            ServiceTicket ticket = unit.BuildingIndex >= 0 && unit.BuildingIndex < buildings.CountFor(unit.NeedId)
+                ? buildings.ArriveAt(unit.NeedId, unit.BuildingIndex)
+                : buildings.Arrive(unit.NeedId);
             spawner.Assign(unit, ticket);
         }
     }

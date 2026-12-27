@@ -1,0 +1,11 @@
+# Pull deploy of one environment: /srv/resort-island-<instance> (see pull-deploy.sh).
+#   cp resort-island-deploy@.service resort-island-deploy@.timer /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now resort-island-deploy@prod.timer
+[Unit]
+Description=Resort Island backend pull deploy (%i)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /srv/resort-island-%i/pull-deploy.sh /srv/resort-island-%i

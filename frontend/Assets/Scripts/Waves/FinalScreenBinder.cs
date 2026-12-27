@@ -14,18 +14,21 @@ namespace ResortIsland.Waves
     public class FinalScreenBinder : MonoBehaviour
     {
         [SerializeField] private WaveController waveController;
-        [SerializeField] private FinalScreenView view;
+        /// The old prefab panel; S8 Game Complete (built in code) replaces it and it stays hidden.
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("view")] private FinalScreenView legacyView;
         [SerializeField] private PlayerEconomy economy;
 
+        private GameCompleteScreen view;
         private WaveHistory history;
         private WaveHistoryRecorder recorder;
         private FinalScreenStep step;
 
         private void Start()
         {
-            if (waveController == null || view == null || economy == null)
+            if (legacyView != null) legacyView.gameObject.SetActive(false);
+            if (waveController == null || economy == null)
             {
-                Debug.LogError("[FinalScreenBinder] Priraď Wave Controller, View a Player Economy v Inspectore.");
+                Debug.LogError("[FinalScreenBinder] Priraď Wave Controller a Player Economy v Inspectore.");
                 return;
             }
 
@@ -52,6 +55,7 @@ namespace ResortIsland.Waves
             if (resort != null)
                 recorder = new WaveHistoryRecorder(waveController.State, resort, () => waveController.Score, history, SaveHistory);
 
+            view = GameCompleteScreen.Create(gameObject);
             step = new FinalScreenStep(waveController.State, () => lastWave, history, () => economy.ResortValue, view);
             waveController.UpgradeStep.Add(step);
 

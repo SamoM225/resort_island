@@ -13,6 +13,10 @@ namespace ResortIsland.Config
         [SerializeField] private int startingCoins = 1000;
         [SerializeField] private int startingGems = 10;
 
+        [Header("Editor Only")]
+        [Tooltip("Starting coins of a new game in the Unity editor, for testing (0 = use Starting Coins). Builds always use Starting Coins.")]
+        [SerializeField, Min(0)] private int editorStartingCoins;
+
         [Header("Resort Status")]
         [SerializeField] private int startingEnergy = 82;
         [SerializeField] private int maxEnergy = 100;
@@ -20,7 +24,7 @@ namespace ResortIsland.Config
         [SerializeField, Range(0, 5)] private int startingReputation = 4;
 
         public int ConfigVersion => configVersion;
-        public int StartingCoins => startingCoins;
+        public int StartingCoins => Application.isEditor && editorStartingCoins > 0 ? editorStartingCoins : startingCoins;
         public int StartingGems => startingGems;
         public int StartingEnergy => startingEnergy;
         public int MaxEnergy => maxEnergy;

@@ -33,6 +33,8 @@ namespace ResortIsland.Save
         /// </summary>
         public bool backupCheckPending;
         public List<WaveRecordSave> waveHistory = new List<WaveRecordSave>();
+        /// <summary>Tutorial steps done or skipped; older saves load with none (see TutorialRunner).</summary>
+        public TutorialSaveData tutorial = new TutorialSaveData();
 
         public static SaveData CreateNew(PlayerEconomyConfig config)
         {
@@ -66,6 +68,12 @@ namespace ResortIsland.Save
                 wave = new WaveSaveData();
             if (waveHistory == null)
                 waveHistory = new List<WaveRecordSave>();
+            if (tutorial == null)
+                tutorial = new TutorialSaveData();
+            if (tutorial.completed == null)
+                tutorial.completed = new List<string>();
+            if (tutorial.skipped == null)
+                tutorial.skipped = new List<string>();
             wave.nextWave = Mathf.Max(1, wave.nextWave);
             if (string.IsNullOrEmpty(wave.state))
                 wave.state = WaveSaveData.AwaitingWave;
@@ -89,6 +97,51 @@ namespace ResortIsland.Save
         public string state = AwaitingWave;
         /// <summary>Waits of a finished wave that was not claimed yet (need id -> seconds), so Wave Complete can show it again.</summary>
         public Dictionary<string, List<double>> unclaimedWaits;
+        /// <summary>Guests of the unclaimed wave that were never served because it was ended early (need id -> count).</summary>
+        public Dictionary<string, int> unclaimedUnserved;
+        /// <summary>Energy boosts (Speed Up) of the wave being played: used ones and the seconds left; null = none.</summary>
+        public BoostSaveData boosts;
+        public RushSaveData rush;
+    }
+
+    [Serializable]
+    public class RushSaveData
+    {
+        public int wave;
+        public string need;
+        public int index;
+        public bool answered;
+    }
+
+    [Serializable]
+    public class BoostSaveData
+    {
+        /// <summary>The wave the boosts belong to; a wave killed midway starts again and keeps them.</summary>
+        public int wave;
+        public List<BuildingBoostSave> buildings = new List<BuildingBoostSave>();
+    }
+
+    [Serializable]
+    public class BuildingBoostSave
+    {
+        /// <summary>The need the building serves and which building of that need it is (0 = the first).</summary>
+        public string need;
+        public int index;
+        /// <summary>Boosts used on this building in the wave.</summary>
+        public int uses;
+        /// <summary>Seconds of wave time the running boost still has.</summary>
+        public double secondsLeft;
+    }
+
+    [Serializable]
+    public class TutorialSaveData
+    {
+        /// <summary>Ids of the steps the player finished.</summary>
+        public List<string> completed = new List<string>();
+        /// <summary>Ids of the steps whose waves passed before they were finished (e.g. an older save).</summary>
+        public List<string> skipped = new List<string>();
+        /// <summary>Every step is done or skipped: the tutorial never runs again.</summary>
+        public bool finished;
     }
 
     [Serializable]

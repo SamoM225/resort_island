@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: OceanView
   m_EditorClassIdentifier: Assembly-CSharp::ResortIsland.Config.NeedConfig
   id: ocean_view
-  displayName: "V\xFDhľad na more"
+  displayName: Ocean View

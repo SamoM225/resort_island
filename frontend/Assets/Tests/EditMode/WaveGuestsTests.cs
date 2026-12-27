@@ -191,6 +191,42 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void AUnitForOneBuilding_QueuesThere_EvenWhenAnotherOneIsFree()
+        {
+            var source = new FakeArrivalSource();
+            var bars = new WaveBuildings(new[]
+            {
+                new BuildingService("drinks", 1, new ServiceRules(2.0, 1.0, 1.0)),
+                new BuildingService("drinks", 1, new ServiceRules(2.0, 1.0, 1.0))
+            });
+            var guestSpawner = new FakeSpawner();
+            using (new WaveGuests(source, bars, guestSpawner))
+            {
+                source.Raise(new WaveArrivalUnit(2, 0, "drinks", 1));
+                source.Raise(new WaveArrivalUnit(2, 1, "drinks", 1));
+
+                Assert.IsTrue(guestSpawner.Spawned.TrueForAll(guest => guest.Ticket.BuildingIndex == 1));
+                Assert.IsTrue(bars.ServiceFor("drinks", 0).IsClear);
+                Assert.AreEqual(1, bars.ServiceFor("drinks", 1).Seated);
+                Assert.AreEqual(1, bars.ServiceFor("drinks", 1).Waiting);
+            }
+        }
+
+        [Test]
+        public void AUnitForABuildingTheNeedDoesNotHave_GoesToTheBestOne()
+        {
+            var source = new FakeArrivalSource();
+            var guestSpawner = new FakeSpawner();
+            using (new WaveGuests(source, buildings, guestSpawner))
+            {
+                source.Raise(new WaveArrivalUnit(2, 0, "food", 3));
+
+                Assert.AreEqual(1, guestSpawner.Spawned.Count);
+                Assert.AreEqual(0, guestSpawner.Spawned[0].Ticket.BuildingIndex);
+            }
+        }
+
+        [Test]
         public void Dispose_UnsubscribesFromArrivals()
         {
             guests.Dispose();

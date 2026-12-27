@@ -1,0 +1,97 @@
+{
+    "steps": [
+        {
+            "id": "welcome",
+            "wave": 1,
+            "state": "AwaitingWave",
+            "delay_s": 1,
+            "complete": "acknowledge",
+            "title": "Welcome to your resort!",
+            "body": "Ships bring waves of guests to your island. Every guest wants something: a drink, a meal, a swim. Serve them quickly and they leave happy.\n\nLet's look around before the first ship comes.",
+            "button": "Let's go"
+        },
+        {
+            "id": "coins",
+            "wave": 1,
+            "state": "AwaitingWave",
+            "complete": "acknowledge",
+            "target": "hud_coins",
+            "title": "Coins",
+            "body": "Coins are your money. Guests pay when a wave ends, and the better they were served, the more you get.\n\nSpend coins on new buildings, upgrades and new parts of the island.",
+            "button": "Next"
+        },
+        {
+            "id": "stats",
+            "wave": 1,
+            "state": "AwaitingWave",
+            "complete": "acknowledge",
+            "target": "hud_stats",
+            "title": "Energy, Resort Value, Gems",
+            "body": "Energy comes from well-rated waves. Resort Value is the score of your resort: it grows with good waves and with every building you add. Gems are rare, keep them for later.",
+            "button": "Next"
+        },
+        {
+            "id": "forecast",
+            "wave": 1,
+            "state": "AwaitingWave",
+            "complete": "acknowledge",
+            "target": "hud_forecast",
+            "title": "The next ship",
+            "body": "This card shows what the next wave wants. Each tile is one need, and the number says how many guests want it. NEW marks a need your guests haven't asked for before.\n\nThe Forecast button hides or shows the card.",
+            "button": "Next"
+        },
+        {
+            "id": "build",
+            "wave": 1,
+            "state": "AwaitingWave",
+            "complete": "acknowledge",
+            "target": "hud_build",
+            "title": "Build",
+            "body": "Build opens the shop. Each building serves one need, so build what the forecast asks for and pay with coins.",
+            "button": "Next"
+        },
+        {
+            "id": "open_workers",
+            "wave": 1,
+            "state": "AwaitingWave",
+            "complete": "signal:workers_opened",
+            "target": "hud_workers",
+            "pause": false,
+            "title": "Your workers",
+            "body": "A building with a worker serves guests about three times faster than an empty one.\n\nTap Workers to see who works where."
+        },
+        {
+            "id": "move_worker",
+            "wave": 1,
+            "state": "AwaitingWave",
+            "complete": "signal:worker_moved",
+            "target": "guest_needs_panel",
+            "pause": false,
+            "title": "Move a worker",
+            "body": "Each row is one building. Drag a worker card onto an Empty slot in this list. The worker is there at once and moving is free.\n\nTry it now. Later you can also drop workers right onto buildings on the island.",
+            "button": "Skip"
+        },
+        {
+            "id": "start_wave",
+            "wave": 1,
+            "state": "AwaitingWave",
+            "complete": "state:WaveIncoming",
+            "target": "hud_start_wave",
+            "pause": false,
+            "title": "Start the wave",
+            "body": "Ready? Tap Start Wave. The ship docks and the guests come ashore. You can keep moving workers while the wave runs."
+        },
+        {
+            "id": "read_panel",
+            "wave": 1,
+            "state": "WaveActive",
+            "delay_s": 4,
+            "complete": "acknowledge",
+            "target": "guest_needs_panel",
+            "pause": true,
+            "title": "Read the guest needs",
+            "body": "Each row is one thing your guests want. \"8/12 served\" shows how many guests of this wave got it so far, and the bar fills up as you serve them. A green bar means that need is doing fine; orange means guests are piling up there.\n\nThe wave waits while you read.",
+            "button": "Got it"
+        }
+    ]
+}

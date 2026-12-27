@@ -44,6 +44,14 @@ namespace ResortIsland.Waves
             return ArriveAt(needId, list, bestIndex, null);
         }
 
+        public ServiceTicket ArriveAt(string needId, int index)
+        {
+            if (needId == null || !byNeed.TryGetValue(needId, out List<BuildingService> list) || index < 0 || index >= list.Count)
+                throw new ArgumentException($"Need \"{needId}\" has no building number {index}.", nameof(needId));
+
+            return ArriveAt(needId, list, index, null);
+        }
+
         /// Creates a unit tracked by a caller-provided identity and returns the owning service.
         public BuildingService Arrive(string needId, object identity)
         {
@@ -72,6 +80,12 @@ namespace ResortIsland.Waves
         public bool Serves(string needId) => CountFor(needId) > 0;
 
         public BuildingService ServiceFor(string needId, int index = 0) => Building(needId, index);
+
+        /// Which building of its need the service is (the n-th of ServiceFor), or -1 when it is not one of these.
+        public int IndexOf(BuildingService building)
+            => building != null && byNeed.TryGetValue(building.NeedId, out List<BuildingService> list)
+                ? list.FindIndex(candidate => ReferenceEquals(candidate, building))
+                : -1;
 
         /// Seats of the index-th building that serves the need.
         public int SeatsOf(string needId, int index = 0) => Building(needId, index).Seats;
@@ -117,6 +131,14 @@ namespace ResortIsland.Waves
             ticket.BuildingIndex = index;
             UnitArrived?.Invoke(needId);
             return ticket;
+        }
+
+        /// Empties every queue and seat (the player ended the wave early).
+        public void ClearQueues()
+        {
+            foreach (List<BuildingService> list in byNeed.Values)
+                foreach (BuildingService building in list)
+                    building.Clear();
         }
 
         public void Tick(double seconds)

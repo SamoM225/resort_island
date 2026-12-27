@@ -3,6 +3,7 @@ using UnityEngine;
 using ResortIsland.Backend;
 using ResortIsland.Config;
 using ResortIsland.Resort;
+using ResortIsland.Tutorial;
 using ResortIsland.UI;
 
 namespace ResortIsland.Waves
@@ -11,22 +12,22 @@ namespace ResortIsland.Waves
     public class NeedsBinder : MonoBehaviour
     {
         [SerializeField] private WaveController waveController;
+        [Tooltip("The old scene panel; hidden, the code-built GuestNeedsPanel shows the needs now.")]
         [SerializeField] private NeedsPanel panel;
 
         private NeedsPresenter presenter;
         private NeedToasts needToasts;
         private WorkerMoveToast workerMoveToast;
         private IGameState gameState;
-        private SlidePanel slidePanel;
 
         private IEnumerator Start()
         {
 
             yield return null;
 
-            if (waveController == null || panel == null)
+            if (waveController == null)
             {
-                Debug.LogError("[NeedsBinder] Priraď Wave Controller a Needs Panel v Inspectore.");
+                Debug.LogError("[NeedsBinder] Priraď Wave Controller v Inspectore.");
                 yield break;
             }
 
@@ -37,23 +38,30 @@ namespace ResortIsland.Waves
             }
 
             GameConfigs configs = GameConfigService.Current;
-            if (configs != null && configs.WaveSystem != null)
-                panel.SetWarningThreshold(configs.WaveSystem.BottleneckThreshold);
-            else
-                Debug.LogError("[NeedsBinder] Game configs are not loaded, the panel will not warn about long queues (bottleneck_threshold).");
+            if (configs == null || configs.WaveSystem == null)
+                Debug.LogError("[NeedsBinder] Game configs are not loaded, seats and the speed of empty buildings are unknown.");
+
+            // the Guest needs panel and the wave timer replace the old scene panel
+            if (panel != null) panel.gameObject.SetActive(false);
+            ResortManager resortManager = FindFirstObjectByType<ResortManager>();
+            GuestNeedsPanel view = GuestNeedsPanel.Create(resortManager, waveController);
+            WaveTimerHud.Create(waveController);
+            TutorialController.Create(waveController, resortManager);
 
             INeedStates states = waveController.NeedStates != null ? new NeedStatesSource(waveController.NeedStates) : null;
 
-            presenter = new NeedsPresenter(waveController.State, waveController.Planner, Progress(), panel, states);
+            presenter = new NeedsPresenter(waveController.State, waveController.Planner, Progress(), view, states);
 
             if (states != null)
                 needToasts = new NeedToasts(states, ShowToast);
 
-            ResortManager resort = FindFirstObjectByType<ResortManager>();
-            if (resort != null)
-                workerMoveToast = new WorkerMoveToast(resort, ShowToast);
+            if (resortManager != null)
+                workerMoveToast = new WorkerMoveToast(resortManager, ShowToast);
 
-            slidePanel = panel.GetComponent<SlidePanel>();
+            if (waveController.InterruptedWave is int interrupted)
+                ShowToast(WaveProgress.InterruptedToast(interrupted));
+
+            // the Guest needs panel and Wave Complete cover the same part of the screen, so the panel closes first
             gameState = waveController.State;
             if (gameState != null)
                 gameState.Changed += OnGameStateChanged;
@@ -70,8 +78,8 @@ namespace ResortIsland.Waves
 
         private void OnGameStateChanged(GameState current)
         {
-            if (current == GameState.WaveComplete && slidePanel != null)
-                slidePanel.Close();
+            if (current == GameState.WaveComplete && GuestNeedsPanel.Instance != null)
+                GuestNeedsPanel.Instance.SetOpen(false);
         }
 
         private static void ShowToast(string text)

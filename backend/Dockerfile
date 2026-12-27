@@ -18,3 +18,7 @@ RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --no-
 
 COPY --chown=www-data:www-data . .
 RUN composer dump-autoload --no-dev --optimize --classmap-authoritative
+
+# The commit this image was built from, returned by GET /version (CI passes --build-arg APP_COMMIT=<sha>).
+ARG APP_COMMIT=""
+ENV APP_COMMIT=${APP_COMMIT}

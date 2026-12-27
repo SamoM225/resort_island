@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: Relax
   m_EditorClassIdentifier: Assembly-CSharp::ResortIsland.Config.NeedConfig
   id: relax
-  displayName: Oddych
+  displayName: Relax
