@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
 using ResortIsland.Save;
 using ResortIsland.Tutorial;
+using ResortIsland.UI;
 using ResortIsland.Waves;
 using UnityEngine;
 
@@ -79,10 +81,12 @@ namespace ResortIsland.Tests
             Assert.IsFalse(move.IsAcknowledge, "worker and building taps are gameplay actions, not acknowledgements");
             Assert.IsFalse(move.Pause);
             Assert.IsTrue(move.HasButton, "a way out when no building is free");
-            Assert.IsFalse(move.Dim, "the worker move instruction does not darken gameplay");
+            Assert.IsTrue(move.Dim, "only the worker and destination remain undimmed");
             Assert.IsTrue(move.AllowOutsideTaps, "the island worker and building controls must remain usable");
+            Assert.AreEqual(TutorialTargets.WorkerAssignment, move.Target);
             Assert.AreEqual("Next", move.Button);
-            Assert.Greater(move.CardOffsetY, 0f, "the instruction card is placed lower on screen");
+            Assert.Less(move.CardOffsetX, 0f, "the instruction card is shifted slightly left");
+            Assert.Less(move.CardOffsetY, -100f, "the instruction card is raised substantially");
 
             Assert.AreEqual(GameState.WaveIncoming, script.Steps.Find(step => step.Id == "start_wave")?.CompleteState);
         }
@@ -98,6 +102,85 @@ namespace ResortIsland.Tests
             foreach (TutorialStep step in TutorialScript.Parse(json).Steps)
                 if (!string.IsNullOrEmpty(step.Target))
                     Assert.IsTrue(known.Contains(step.Target), $"step \"{step.Id}\" points at unknown target \"{step.Target}\"");
+        }
+
+        [Test]
+        public void WorldTutorialTargets_CanFrameWorkerAndBuildingTogether()
+        {
+            GameObject workerObject = new GameObject("Worker target");
+            GameObject buildingObject = new GameObject("Building target");
+            Renderer worker = workerObject.AddComponent<SpriteRenderer>();
+            Renderer building = buildingObject.AddComponent<SpriteRenderer>();
+            try
+            {
+                TutorialTargets.RegisterWorld(TutorialTargets.WorkerAssignment, new[] { worker, building });
+
+                Assert.IsTrue(TutorialTargets.TryGetWorld(TutorialTargets.WorkerAssignment, out Renderer[] targets));
+                CollectionAssert.AreEqual(new[] { worker, building }, targets);
+            }
+            finally
+            {
+                TutorialTargets.UnregisterWorld(TutorialTargets.WorkerAssignment);
+                UnityEngine.Object.DestroyImmediate(workerObject);
+                UnityEngine.Object.DestroyImmediate(buildingObject);
+            }
+        }
+
+        [Test]
+        public void TutorialSpotlights_LeaveSeparateWorkerAndBuildingHoles()
+        {
+            MethodInfo method = typeof(TutorialView).GetMethod("BuildDimRects", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.IsNotNull(method);
+            var holes = new List<Rect>
+            {
+                new Rect(10f, 10f, 10f, 10f),
+                new Rect(30f, 30f, 10f, 10f)
+            };
+            var dimRects = new List<Rect>();
+
+            method.Invoke(null, new object[] { 100f, 100f, holes, dimRects, new List<float>(), new List<Vector2>() });
+
+            Assert.IsFalse(Contains(dimRects, new Vector2(15f, 15f)), "worker target stays clear");
+            Assert.IsFalse(Contains(dimRects, new Vector2(35f, 35f)), "building target stays clear");
+            Assert.IsTrue(Contains(dimRects, new Vector2(5f, 5f)), "the rest of the screen remains dimmed");
+        }
+
+        [Test]
+        public void TutorialPointer_MovesFromWorkerToTopOfEmptySlotAfterSelection()
+        {
+            GameObject workerObject = new GameObject("Worker pointer target");
+            GameObject slotObject = new GameObject("Empty slot pointer target", typeof(RectTransform));
+            Renderer worker = workerObject.AddComponent<SpriteRenderer>();
+            RectTransform slot = slotObject.GetComponent<RectTransform>();
+            try
+            {
+                TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, null, worker, false);
+                Assert.IsTrue(TutorialTargets.TryGetPointerTarget(TutorialTargets.WorkerAssignment,
+                    out RectTransform uiTarget, out Renderer worldTarget, out bool above));
+                Assert.IsNull(uiTarget);
+                Assert.AreSame(worker, worldTarget);
+                Assert.IsFalse(above);
+
+                TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, slot, null, true);
+                Assert.IsTrue(TutorialTargets.TryGetPointerTarget(TutorialTargets.WorkerAssignment,
+                    out uiTarget, out worldTarget, out above));
+                Assert.AreSame(slot, uiTarget);
+                Assert.IsNull(worldTarget);
+                Assert.IsTrue(above);
+            }
+            finally
+            {
+                TutorialTargets.ClearPointerTarget(TutorialTargets.WorkerAssignment);
+                UnityEngine.Object.DestroyImmediate(workerObject);
+                UnityEngine.Object.DestroyImmediate(slotObject);
+            }
+        }
+
+        private static bool Contains(List<Rect> rects, Vector2 point)
+        {
+            foreach (Rect rect in rects)
+                if (rect.Contains(point)) return true;
+            return false;
         }
 
         [TestCase(@"{ ""steps"": [ { ""wave"": 1, ""title"": ""x"" } ] }", "no id")]

@@ -28,9 +28,12 @@ namespace ResortIsland.Tutorial
         private bool paused;
         private float scaleBeforePause = 1f;
         private WorkerAI highlightedWorker;
-        private PlacedBuilding highlightedBuilding;
         private WorkerAI reservedTutorialWorker;
         private PlacedBuilding tutorialAssignmentTarget;
+        private Renderer registeredWorkerRenderer;
+        private RectTransform registeredBuildingSlot;
+        private bool pointerRegistered;
+        private bool pointerOnEmpty;
 
         public TutorialStep Current => runner?.Current;
 
@@ -111,7 +114,7 @@ namespace ResortIsland.Tutorial
             if (view == null || runner == null) return;
             TutorialStep step = runner.Current;
             if (step != null && step.Id == WorkerAssignmentStep &&
-                (highlightedWorker == null || highlightedBuilding == null))
+                (highlightedWorker == null || tutorialAssignmentTarget == null || registeredBuildingSlot == null))
                 step = null;
             if (step != null && TutorialBlockers.Any())
             {
@@ -154,14 +157,23 @@ namespace ResortIsland.Tutorial
                 return;
             }
 
+            GuestNeedsPanel panel = GuestNeedsPanel.Instance;
+            if (panel == null)
+            {
+                ClearWorkerAssignmentHighlights();
+                return;
+            }
+
             if (tutorialAssignmentTarget == null ||
                 !resort.BuildingList.Contains(tutorialAssignmentTarget) ||
-                resort.HasWorkerAtBuilding(tutorialAssignmentTarget))
+                resort.HasWorkerAtBuilding(tutorialAssignmentTarget) ||
+                panel.EmptySlotFor(tutorialAssignmentTarget) == null)
             {
                 tutorialAssignmentTarget = null;
                 foreach (PlacedBuilding candidate in resort.BuildingList)
                 {
-                    if (candidate == null || resort.HasWorkerAtBuilding(candidate)) continue;
+                    if (candidate == null || resort.HasWorkerAtBuilding(candidate) ||
+                        panel.EmptySlotFor(candidate) == null) continue;
                     tutorialAssignmentTarget = candidate;
                     break;
                 }
@@ -182,18 +194,35 @@ namespace ResortIsland.Tutorial
                 return;
             }
 
+            Renderer workerRenderer = worker.GetComponent<SpriteRenderer>();
+            RectTransform buildingSlot = panel.EmptySlotFor(tutorialAssignmentTarget);
+            if (workerRenderer == null || buildingSlot == null)
+            {
+                ClearWorkerAssignmentHighlights();
+                return;
+            }
+            bool targetsChanged = registeredWorkerRenderer != workerRenderer || registeredBuildingSlot != buildingSlot;
+            if (targetsChanged)
+            {
+                TutorialTargets.Register(TutorialTargets.WorkerAssignment, buildingSlot);
+                TutorialTargets.RegisterWorld(TutorialTargets.WorkerAssignment, new[] { workerRenderer });
+                registeredWorkerRenderer = workerRenderer;
+                registeredBuildingSlot = buildingSlot;
+            }
+
+            bool workerSelected = resort.SelectedWorker == worker;
+            if (targetsChanged || !pointerRegistered || pointerOnEmpty != workerSelected)
+            {
+                if (workerSelected)
+                    TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, buildingSlot, null, true);
+                else
+                    TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, null, workerRenderer, false);
+                pointerRegistered = true;
+                pointerOnEmpty = workerSelected;
+            }
+
             if (highlightedWorker != worker)
-            {
-                if (highlightedWorker != null) highlightedWorker.SetTutorialHighlighted(false);
                 highlightedWorker = worker;
-                if (highlightedWorker != null) highlightedWorker.SetTutorialHighlighted(true);
-            }
-            if (highlightedBuilding != tutorialAssignmentTarget)
-            {
-                if (highlightedBuilding != null) highlightedBuilding.SetTutorialHighlighted(false);
-                highlightedBuilding = tutorialAssignmentTarget;
-                if (highlightedBuilding != null) highlightedBuilding.SetTutorialHighlighted(true);
-            }
         }
 
         private void ReleaseWorkerAssignmentOpportunity()
@@ -202,14 +231,24 @@ namespace ResortIsland.Tutorial
                 resort.ReleaseTutorialWorker(reservedTutorialWorker);
             reservedTutorialWorker = null;
             tutorialAssignmentTarget = null;
+            ClearWorkerAssignmentTargets();
         }
 
         private void ClearWorkerAssignmentHighlights()
         {
-            if (highlightedWorker != null) highlightedWorker.SetTutorialHighlighted(false);
-            if (highlightedBuilding != null) highlightedBuilding.SetTutorialHighlighted(false);
             highlightedWorker = null;
-            highlightedBuilding = null;
+            ClearWorkerAssignmentTargets();
+        }
+
+        private void ClearWorkerAssignmentTargets()
+        {
+            TutorialTargets.UnregisterWorld(TutorialTargets.WorkerAssignment);
+            TutorialTargets.Unregister(TutorialTargets.WorkerAssignment, registeredBuildingSlot);
+            TutorialTargets.ClearPointerTarget(TutorialTargets.WorkerAssignment);
+            registeredWorkerRenderer = null;
+            registeredBuildingSlot = null;
+            pointerRegistered = false;
+            pointerOnEmpty = false;
         }
 
         private void Pause()

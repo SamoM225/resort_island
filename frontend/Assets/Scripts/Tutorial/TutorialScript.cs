@@ -38,6 +38,8 @@ namespace ResortIsland.Tutorial
         [JsonProperty("allow_outside_taps")] public bool AllowOutsideTaps { get; set; }
         /// Positive values move the tutorial card down within the safe area.
         [JsonProperty("card_offset_y")] public float CardOffsetY { get; set; }
+        /// Positive values move the tutorial card right within the safe area.
+        [JsonProperty("card_offset_x")] public float CardOffsetX { get; set; }
         [JsonProperty("title")] public string Title { get; set; }
         [JsonProperty("body")] public string Body { get; set; }
         /// Button text of an acknowledge step. On a signal or state step a button skips the step (e.g. "Skip"),

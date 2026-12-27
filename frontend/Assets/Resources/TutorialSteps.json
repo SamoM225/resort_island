@@ -65,13 +65,14 @@
             "wave": 1,
             "state": "AwaitingWave",
             "complete": "signal:worker_moved",
-            "target": "guest_needs_panel",
+            "target": "worker_assignment_targets",
             "pause": false,
-            "dim": false,
+            "dim": true,
             "allow_outside_taps": true,
-            "card_offset_y": 80,
+            "card_offset_x": -24,
+            "card_offset_y": -140,
             "title": "Move a worker",
-            "body": "Tap a highlighted worker, then tap a highlighted building that has no worker. The worker moves there at once, and a staffed building serves guests about three times faster.",
+            "body": "Tap the highlighted worker, then tap Empty beside the unstaffed building. The worker moves there at once, and a staffed building serves guests about three times faster.",
             "button": "Next"
         },
         {

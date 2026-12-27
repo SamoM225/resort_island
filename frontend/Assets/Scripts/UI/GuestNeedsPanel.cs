@@ -62,6 +62,17 @@ namespace ResortIsland.UI
 
         public bool IsOpen => open;
 
+        public RectTransform EmptySlotFor(PlacedBuilding building)
+        {
+            if (building == null || !open || hidden || canvas == null || !canvas.enabled) return null;
+            foreach (RowView row in rows)
+            {
+                RectTransform slot = row.EmptySlotFor(building);
+                if (slot != null) return slot;
+            }
+            return null;
+        }
+
         /// How far the panel covers the screen right now: 0 = only the tab (or hidden), 1 = fully open.
         public float OpenAmount { get; private set; }
 
@@ -519,6 +530,9 @@ namespace ResortIsland.UI
             private NeedChip boundChip = (NeedChip)(-1);
             private bool boundWarning;
             private bool boundSelected;
+
+            public RectTransform EmptySlotFor(PlacedBuilding building)
+                => slot.gameObject.activeInHierarchy && slotTarget.Building == building ? slot : null;
 
             public RowView(GuestNeedsPanel panel, RectTransform parent, int index)
             {

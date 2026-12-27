@@ -69,6 +69,12 @@ namespace ResortIsland.Tests
                 .Invoke(worker, null);
             SpriteRenderer outline = worker.transform.Find("WorkerSelectionOutline").GetComponent<SpriteRenderer>();
 
+            Assert.IsFalse(outline.enabled, "a tutorial target is not selected until tapped");
+            worker.SetSelected(true);
+            Assert.IsTrue(outline.enabled, "the worker ring appears after the player selects the worker");
+            worker.SetSelected(false);
+            Assert.IsFalse(outline.enabled);
+
             worker.SetTutorialHighlighted(true);
             Assert.IsTrue(outline.enabled);
             worker.SetTutorialHighlighted(false);
