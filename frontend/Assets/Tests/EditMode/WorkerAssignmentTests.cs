@@ -106,7 +106,12 @@ namespace ResortIsland.Tests
             typeof(ResortManager).GetField("grid", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(resort, resort.gameObject.AddComponent<Grid>());
             var moved = new List<string>();
-            resort.Moved += need => moved.Add(need);
+            bool notifiedAfterAssignment = false;
+            resort.Moved += need =>
+            {
+                moved.Add(need);
+                notifiedAfterAssignment = resort.WorkerAt(empty) == mover;
+            };
 
             Assert.IsFalse(resort.MoveWorker(mover, second), "the second building has a worker");
             Assert.IsFalse(resort.MoveWorker(mover, first), "already there");
@@ -118,6 +123,7 @@ namespace ResortIsland.Tests
             Assert.IsNull(resort.WorkerAt(first));
             Assert.AreEqual(2, resort.WorkerCount);
             Assert.AreEqual(1, moved.Count);
+            Assert.IsTrue(notifiedAfterAssignment, "the event follows the committed assignment");
         }
 
         private PlacedBuilding CreateBuilding()

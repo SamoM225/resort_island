@@ -76,6 +76,11 @@ namespace ResortIsland.UI
             panel.resort = resort;
             panel.waves = waves;
             panel.Build();
+            if (resort != null)
+            {
+                resort.Moved -= panel.OnWorkerMoved;
+                resort.Moved += panel.OnWorkerMoved;
+            }
             return panel;
         }
 
@@ -92,7 +97,11 @@ namespace ResortIsland.UI
             bool opened = value && !open;
             open = value;
             if (!open) CancelDrag();
-            if (opened) TutorialController.Signal(TutorialController.WorkersOpened);
+            if (opened)
+            {
+                TutorialController.Signal(TutorialController.WorkersOpened);
+                if (canvas != null) Refresh();
+            }
         }
 
         /// Hidden while a full-screen mode (the build menu) is on.
@@ -112,6 +121,7 @@ namespace ResortIsland.UI
                 ResortIsland.Resort.ViewInsets.Right = 0f;
             }
             if (slider != null) TutorialTargets.Unregister(TutorialTargets.GuestNeedsPanel, slider.Find("Body") as RectTransform);
+            if (resort != null) resort.Moved -= OnWorkerMoved;
             if (waves != null && waves.State != null) waves.State.Changed -= OnStateChanged;
             if (canvas != null) Destroy(canvas.gameObject);
         }
@@ -179,6 +189,12 @@ namespace ResortIsland.UI
                 SetOpen(false);
             }
             refreshTimer = 0f;
+        }
+
+        private void OnWorkerMoved(string needId)
+        {
+            Refresh();
+            refreshTimer = RefreshSeconds;
         }
 
         private void Refresh()
