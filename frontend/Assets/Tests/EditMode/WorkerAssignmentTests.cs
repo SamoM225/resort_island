@@ -98,6 +98,29 @@ namespace ResortIsland.Tests
         }
 
         [Test]
+        public void TutorialReservation_LeavesTheFirstWorkerIdle()
+        {
+            PlacedBuilding source = CreateBuilding();
+            PlacedBuilding otherBuilding = CreateBuilding();
+            PlacedBuilding target = CreateBuilding();
+            WorkerAI first = CreateWorker();
+            WorkerAI second = CreateWorker();
+            Assert.IsTrue(first.Assign(source, Vector3Int.zero));
+            Assert.IsTrue(second.Assign(otherBuilding, Vector3Int.one));
+            ResortManager resort = CreateResortWithWorkerAndBuildings(first, source, otherBuilding, target);
+            AddToFieldList(resort, "workers", second.gameObject);
+
+            WorkerAI reserved = resort.ReserveFirstWorkerForTutorial();
+
+            Assert.AreSame(first, reserved);
+            Assert.IsNull(first.AssignedBuilding);
+            Assert.IsFalse(resort.HasWorkerAtBuilding(source));
+            Assert.IsTrue(resort.HasWorkerAtBuilding(otherBuilding));
+            Assert.IsFalse(resort.HasWorkerAtBuilding(target));
+            Assert.AreSame(first, resort.ReserveFirstWorkerForTutorial(), "repeated tutorial refreshes keep the same worker idle");
+        }
+
+        [Test]
         public void ReassignSelectedWorker_IsImmediateAndBreakRejectionDoesNotMutate()
         {
             PlacedBuilding source = CreateBuilding();

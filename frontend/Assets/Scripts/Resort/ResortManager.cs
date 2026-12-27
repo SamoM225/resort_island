@@ -36,6 +36,7 @@ namespace ResortIsland.Resort
         private readonly List<GameObject> workers = new List<GameObject>();
         private readonly List<NeedConfig> activeNeeds = new List<NeedConfig>();
         private readonly List<PathFootprint> footprints = new List<PathFootprint>();
+        private WorkerAI tutorialReservedWorker;
         // site id -> the building standing on it
         private readonly Dictionary<string, PlacedBuilding> bySite = new Dictionary<string, PlacedBuilding>();
         // every cell of every lot, built or not: paths, guests and the pier keep off them
@@ -987,6 +988,8 @@ namespace ResortIsland.Resort
                 workers.RemoveAt(workers.Count - 1);
                 if (extra != null) Destroy(extra);
             }
+            if (tutorialReservedWorker != null && !workers.Contains(tutorialReservedWorker.gameObject))
+                tutorialReservedWorker = null;
             if (SelectedWorker != null && !workers.Contains(SelectedWorker.gameObject))
                 ClearWorkerSelection();
 
@@ -1034,12 +1037,43 @@ namespace ResortIsland.Resort
                 {
                     if (workerObject == null) continue;
                     WorkerAI ai = workerObject.GetComponent<WorkerAI>();
-                    if (ai == null || ai.AssignedBuilding != null) continue;
+                    if (ai == null || ai == tutorialReservedWorker || ai.AssignedBuilding != null) continue;
                     ai.Assign(building, FindWorkerSlot(building, ai));
                     assigned.Add(building);
                     break;
                 }
             }
+        }
+
+        /// Keeps the first available worker idle while the assignment tutorial is active.
+        public WorkerAI ReserveFirstWorkerForTutorial()
+        {
+            if (tutorialReservedWorker != null && workers.Contains(tutorialReservedWorker.gameObject) &&
+                !tutorialReservedWorker.IsOnBreak)
+                return tutorialReservedWorker;
+
+            tutorialReservedWorker = null;
+            foreach (GameObject workerObject in workers)
+            {
+                WorkerAI worker = workerObject != null ? workerObject.GetComponent<WorkerAI>() : null;
+                if (worker == null || worker.IsOnBreak) continue;
+                tutorialReservedWorker = worker;
+                ClearWorkerSelection();
+                if (worker.AssignedBuilding != null)
+                    worker.Assign(null, Vector3Int.zero);
+                return worker;
+            }
+            return null;
+        }
+
+        /// Returns an idle tutorial worker to normal automatic assignment if the step is skipped.
+        public void ReleaseTutorialWorker(WorkerAI worker)
+        {
+            if (worker == null || tutorialReservedWorker != worker) return;
+            tutorialReservedWorker = null;
+            ClearWorkerSelection();
+            if (IsReady && worker.AssignedBuilding == null)
+                SyncWorkers();
         }
 
         public void SelectWorker(WorkerAI worker)
@@ -1109,6 +1143,8 @@ namespace ResortIsland.Resort
                 worker.SetSelected(false);
                 SelectedWorker = null;
             }
+            if (tutorialReservedWorker == worker)
+                tutorialReservedWorker = null;
             Moved?.Invoke(target.Config != null && target.Config.ServedNeed != null ? target.Config.ServedNeed.Id : null);
             return true;
         }
@@ -1169,6 +1205,7 @@ namespace ResortIsland.Resort
 
         private void ClearWorld()
         {
+            tutorialReservedWorker = null;
             foreach (var b in buildings)
             {
                 if (b == null) continue;

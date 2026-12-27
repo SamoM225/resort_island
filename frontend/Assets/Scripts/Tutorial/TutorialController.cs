@@ -1,3 +1,4 @@
+using System.Linq;
 using ResortIsland.Characters;
 using ResortIsland.Resort;
 using ResortIsland.Save;
@@ -28,6 +29,8 @@ namespace ResortIsland.Tutorial
         private float scaleBeforePause = 1f;
         private WorkerAI highlightedWorker;
         private PlacedBuilding highlightedBuilding;
+        private WorkerAI reservedTutorialWorker;
+        private PlacedBuilding tutorialAssignmentTarget;
 
         public TutorialStep Current => runner?.Current;
 
@@ -76,7 +79,7 @@ namespace ResortIsland.Tutorial
 
         private void OnWorkerMoved(string _) => runner?.Signal(WorkerMoved);
 
-        // the card's button: "Got it" on an acknowledge step, "Skip" on a step that waits for the player
+        // the card's button acknowledges an explanation or skips a signal/state task
         private void OnButton()
         {
             // only for the step on screen (a tap queued while the step changed must not finish the next one)
@@ -93,8 +96,10 @@ namespace ResortIsland.Tutorial
             Present();
         }
 
-        private void OnStepChanged(TutorialStep _)
+        private void OnStepChanged(TutorialStep step)
         {
+            if (step?.Id != WorkerAssignmentStep)
+                ReleaseWorkerAssignmentOpportunity();
             RefreshWorkerAssignmentHighlights();
             Present();
         }
@@ -140,6 +145,7 @@ namespace ResortIsland.Tutorial
             if (runner?.Current?.Id != WorkerAssignmentStep || resort == null)
             {
                 ClearWorkerAssignmentHighlights();
+                ReleaseWorkerAssignmentOpportunity();
                 return;
             }
             if (TutorialBlockers.Any())
@@ -148,28 +154,29 @@ namespace ResortIsland.Tutorial
                 return;
             }
 
-            WorkerAI worker = resort.SelectedWorker;
-            if (worker == null || worker.IsOnBreak)
+            if (tutorialAssignmentTarget == null ||
+                !resort.BuildingList.Contains(tutorialAssignmentTarget) ||
+                resort.HasWorkerAtBuilding(tutorialAssignmentTarget))
             {
-                worker = null;
-                foreach (GameObject workerObject in resort.Workers)
+                tutorialAssignmentTarget = null;
+                foreach (PlacedBuilding candidate in resort.BuildingList)
                 {
-                    WorkerAI candidate = workerObject != null ? workerObject.GetComponent<WorkerAI>() : null;
-                    if (candidate == null || candidate.IsOnBreak) continue;
-                    worker = candidate;
+                    if (candidate == null || resort.HasWorkerAtBuilding(candidate)) continue;
+                    tutorialAssignmentTarget = candidate;
                     break;
                 }
             }
 
-            PlacedBuilding building = null;
-            foreach (PlacedBuilding candidate in resort.BuildingList)
+            if (tutorialAssignmentTarget == null)
             {
-                if (candidate == null || resort.HasWorkerAtBuilding(candidate)) continue;
-                building = candidate;
-                break;
+                ClearWorkerAssignmentHighlights();
+                return;
             }
 
-            if (worker == null || building == null)
+            reservedTutorialWorker = resort.ReserveFirstWorkerForTutorial();
+            WorkerAI worker = resort.SelectedWorker;
+            if (worker == null || worker.IsOnBreak) worker = reservedTutorialWorker;
+            if (worker == null)
             {
                 ClearWorkerAssignmentHighlights();
                 return;
@@ -181,12 +188,20 @@ namespace ResortIsland.Tutorial
                 highlightedWorker = worker;
                 if (highlightedWorker != null) highlightedWorker.SetTutorialHighlighted(true);
             }
-            if (highlightedBuilding != building)
+            if (highlightedBuilding != tutorialAssignmentTarget)
             {
                 if (highlightedBuilding != null) highlightedBuilding.SetTutorialHighlighted(false);
-                highlightedBuilding = building;
+                highlightedBuilding = tutorialAssignmentTarget;
                 if (highlightedBuilding != null) highlightedBuilding.SetTutorialHighlighted(true);
             }
+        }
+
+        private void ReleaseWorkerAssignmentOpportunity()
+        {
+            if (resort != null && reservedTutorialWorker != null)
+                resort.ReleaseTutorialWorker(reservedTutorialWorker);
+            reservedTutorialWorker = null;
+            tutorialAssignmentTarget = null;
         }
 
         private void ClearWorkerAssignmentHighlights()
@@ -230,6 +245,7 @@ namespace ResortIsland.Tutorial
         {
             Resume();
             ClearWorkerAssignmentHighlights();
+            ReleaseWorkerAssignmentOpportunity();
             if (runner != null) runner.Changed -= OnStepChanged;
             if (resort != null) resort.Moved -= OnWorkerMoved;
             runner?.Dispose();

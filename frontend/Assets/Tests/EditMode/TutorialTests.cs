@@ -79,7 +79,10 @@ namespace ResortIsland.Tests
             Assert.IsFalse(move.IsAcknowledge, "worker and building taps are gameplay actions, not acknowledgements");
             Assert.IsFalse(move.Pause);
             Assert.IsTrue(move.HasButton, "a way out when no building is free");
+            Assert.IsFalse(move.Dim, "the worker move instruction does not darken gameplay");
             Assert.IsTrue(move.AllowOutsideTaps, "the island worker and building controls must remain usable");
+            Assert.AreEqual("Next", move.Button);
+            Assert.Greater(move.CardOffsetY, 0f, "the instruction card is placed lower on screen");
 
             Assert.AreEqual(GameState.WaveIncoming, script.Steps.Find(step => step.Id == "start_wave")?.CompleteState);
         }

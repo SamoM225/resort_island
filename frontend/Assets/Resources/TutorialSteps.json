@@ -67,10 +67,12 @@
             "complete": "signal:worker_moved",
             "target": "guest_needs_panel",
             "pause": false,
+            "dim": false,
             "allow_outside_taps": true,
+            "card_offset_y": 80,
             "title": "Move a worker",
             "body": "Tap a highlighted worker, then tap a highlighted building that has no worker. The worker moves there at once, and a staffed building serves guests about three times faster.",
-            "button": "Skip"
+            "button": "Next"
         },
         {
             "id": "start_wave",

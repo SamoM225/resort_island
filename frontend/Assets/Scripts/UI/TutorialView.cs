@@ -64,8 +64,9 @@ namespace ResortIsland.UI
             body.text = shown.Body ?? string.Empty;
             button.gameObject.SetActive(shown.HasButton);
             buttonText.text = string.IsNullOrEmpty(shown.Button) ? "OK" : shown.Button;
-            // "Got it" is the way on; a skip button on a task step is the quiet way out
-            SetShape(buttonImage, shown.IsAcknowledge ? Green : Muted, Ink, 10f, 2.5f);
+            // "Next" stays affirmative even when it lets the player skip an optional task.
+            bool nextButton = string.Equals(shown.Button, "Next", StringComparison.OrdinalIgnoreCase);
+            SetShape(buttonImage, shown.IsAcknowledge || nextButton ? Green : Muted, Ink, 10f, 2.5f);
             // "dim": false only takes the shade away; task steps opt in separately to outside taps
             foreach (Image dim in dimImages) dim.color = shown.Dim ? Dim : Color.clear;
             foreach (Image dim in dimImages) dim.raycastTarget = !shown.AllowOutsideTaps;
@@ -159,6 +160,8 @@ namespace ResortIsland.UI
             Rect safe = TargetRect(area, full);
             Rect holeInSafe = new Rect(hole.x - safe.xMin, hole.y - safe.yMin, hole.width, hole.height);
             Vector2 topLeft = CardPlace(hasTarget, holeInSafe, area.rect.width, area.rect.height, card.sizeDelta.y);
+            topLeft.y = Mathf.Clamp(topLeft.y + step.CardOffsetY, Margin,
+                Mathf.Max(Margin, area.rect.height - card.sizeDelta.y - Margin));
             card.anchoredPosition = new Vector2(topLeft.x + CardWidth * 0.5f, -(topLeft.y + card.sizeDelta.y * 0.5f));
 
             PlaceArrow(hasTarget, hole, safe);

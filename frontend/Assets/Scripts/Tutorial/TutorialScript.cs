@@ -36,6 +36,8 @@ namespace ResortIsland.Tutorial
         [JsonProperty("dim")] public bool Dim { get; set; } = true;
         /// Let gameplay receive taps outside the target while this task is shown (e.g. worker-to-building moves).
         [JsonProperty("allow_outside_taps")] public bool AllowOutsideTaps { get; set; }
+        /// Positive values move the tutorial card down within the safe area.
+        [JsonProperty("card_offset_y")] public float CardOffsetY { get; set; }
         [JsonProperty("title")] public string Title { get; set; }
         [JsonProperty("body")] public string Body { get; set; }
         /// Button text of an acknowledge step. On a signal or state step a button skips the step (e.g. "Skip"),
