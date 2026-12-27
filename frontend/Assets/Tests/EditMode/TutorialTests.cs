@@ -80,11 +80,10 @@ namespace ResortIsland.Tests
             Assert.AreEqual(TutorialController.WorkerMoved, move.SignalName);
             Assert.IsFalse(move.IsAcknowledge, "worker and building taps are gameplay actions, not acknowledgements");
             Assert.IsFalse(move.Pause);
-            Assert.IsTrue(move.HasButton, "a way out when no building is free");
+            Assert.IsFalse(move.HasButton, "the assignment step has no skip button");
             Assert.IsTrue(move.Dim, "only the worker and destination remain undimmed");
             Assert.IsTrue(move.AllowOutsideTaps, "the island worker and building controls must remain usable");
             Assert.AreEqual(TutorialTargets.WorkerAssignment, move.Target);
-            Assert.AreEqual("Next", move.Button);
             Assert.Less(move.CardOffsetX, 0f, "the instruction card is shifted slightly left");
             Assert.Less(move.CardOffsetY, -100f, "the instruction card is raised substantially");
 
@@ -159,7 +158,7 @@ namespace ResortIsland.Tests
                     out RectTransform uiTarget, out Renderer worldTarget, out bool above));
                 Assert.IsNull(uiTarget);
                 Assert.AreSame(worker, worldTarget);
-                Assert.IsFalse(above);
+                Assert.IsTrue(above, "the initial pointer is placed directly above the worker");
 
                 TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, slot, null, true);
                 Assert.IsTrue(TutorialTargets.TryGetPointerTarget(TutorialTargets.WorkerAssignment,

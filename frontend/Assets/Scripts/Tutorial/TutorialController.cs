@@ -216,7 +216,7 @@ namespace ResortIsland.Tutorial
                 if (workerSelected)
                     TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, buildingSlot, null, true);
                 else
-                    TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, null, workerRenderer, false);
+                    TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, null, workerRenderer, true);
                 pointerRegistered = true;
                 pointerOnEmpty = workerSelected;
             }

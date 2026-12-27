@@ -72,8 +72,7 @@
             "card_offset_x": -24,
             "card_offset_y": -140,
             "title": "Move a worker",
-            "body": "Tap the highlighted worker, then tap Empty beside the unstaffed building. The worker moves there at once, and a staffed building serves guests about three times faster.",
-            "button": "Next"
+            "body": "Tap the highlighted worker, then tap Empty beside the unstaffed building. The worker moves there at once, and a staffed building serves guests about three times faster."
         },
         {
             "id": "start_wave",
