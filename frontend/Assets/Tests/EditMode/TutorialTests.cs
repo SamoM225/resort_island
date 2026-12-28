@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using NUnit.Framework;
+using ResortIsland.Resort;
 using ResortIsland.Save;
 using ResortIsland.Tutorial;
 using ResortIsland.UI;
@@ -153,7 +154,7 @@ namespace ResortIsland.Tests
             RectTransform slot = slotObject.GetComponent<RectTransform>();
             try
             {
-                TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, null, worker, false);
+                TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, null, worker, true);
                 Assert.IsTrue(TutorialTargets.TryGetPointerTarget(TutorialTargets.WorkerAssignment,
                     out RectTransform uiTarget, out Renderer worldTarget, out bool above));
                 Assert.IsNull(uiTarget);
@@ -275,9 +276,11 @@ namespace ResortIsland.Tests
             GameObject controllerObject = new GameObject("Tutorial controller test");
             GameObject panelObject = new GameObject("Guest needs panel test");
             TutorialRunner activeRunner = new TutorialRunner(TutorialScript.Parse(json), machine, progress);
+            PropertyInfo controllerInstance = typeof(TutorialController).GetProperty(nameof(TutorialController.Instance));
             try
             {
                 TutorialController controller = controllerObject.AddComponent<TutorialController>();
+                controllerInstance.SetValue(null, controller); // edit mode does not call Awake
                 GuestNeedsPanel panel = panelObject.AddComponent<GuestNeedsPanel>();
                 typeof(TutorialController).GetField("runner", BindingFlags.Instance | BindingFlags.NonPublic)
                     .SetValue(controller, activeRunner);
@@ -295,8 +298,44 @@ namespace ResortIsland.Tests
             }
             finally
             {
+                controllerInstance.SetValue(null, null);
                 UnityEngine.Object.DestroyImmediate(panelObject);
                 UnityEngine.Object.DestroyImmediate(controllerObject);
+            }
+        }
+
+        [Test]
+        public void WorkersPanel_OpensWhenTheGameRestartsInTheWorkerAssignmentStep()
+        {
+            const string json = @"{ ""steps"": [
+                { ""id"": ""move_worker"", ""state"": ""AwaitingWave"", ""complete"": ""signal:worker_moved"", ""pause"": false, ""title"": ""Move"" }
+            ] }";
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            GameObject controllerObject = new GameObject("Tutorial controller test");
+            GameObject panelObject = new GameObject("Guest needs panel test");
+            GameObject resortObject = new GameObject("Resort test");
+            PropertyInfo panelInstance = typeof(GuestNeedsPanel).GetProperty(nameof(GuestNeedsPanel.Instance));
+            try
+            {
+                TutorialController controller = controllerObject.AddComponent<TutorialController>();
+                GuestNeedsPanel panel = panelObject.AddComponent<GuestNeedsPanel>();
+                panelInstance.SetValue(null, panel);
+                typeof(TutorialController).GetField("runner", hidden)
+                    .SetValue(controller, new TutorialRunner(TutorialScript.Parse(json), machine, progress));
+                typeof(TutorialController).GetField("resort", hidden)
+                    .SetValue(controller, resortObject.AddComponent<ResortManager>());
+                Assert.IsFalse(panel.IsOpen, "the panel starts closed");
+
+                typeof(TutorialController).GetMethod("RefreshWorkerAssignmentHighlights", hidden).Invoke(controller, null);
+
+                Assert.IsTrue(panel.IsOpen, "the step points into the panel, so it opens it");
+            }
+            finally
+            {
+                panelInstance.SetValue(null, null);
+                UnityEngine.Object.DestroyImmediate(controllerObject);
+                UnityEngine.Object.DestroyImmediate(panelObject);
+                UnityEngine.Object.DestroyImmediate(resortObject);
             }
         }
 

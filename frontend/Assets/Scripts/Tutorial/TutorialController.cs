@@ -164,6 +164,9 @@ namespace ResortIsland.Tutorial
                 return;
             }
 
+            // the panel starts closed, so after a restart in the middle of this step nothing else would open it
+            if (!panel.IsOpen) panel.SetOpen(true);
+
             if (tutorialAssignmentTarget == null ||
                 !resort.BuildingList.Contains(tutorialAssignmentTarget) ||
                 resort.HasWorkerAtBuilding(tutorialAssignmentTarget) ||
@@ -283,8 +286,8 @@ namespace ResortIsland.Tutorial
         private void OnDestroy()
         {
             Resume();
+            // only the targets: the resort goes away with the scene, so no worker is assigned again here
             ClearWorkerAssignmentHighlights();
-            ReleaseWorkerAssignmentOpportunity();
             if (runner != null) runner.Changed -= OnStepChanged;
             if (resort != null) resort.Moved -= OnWorkerMoved;
             runner?.Dispose();

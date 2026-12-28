@@ -1045,7 +1045,7 @@ namespace ResortIsland.Resort
             }
         }
 
-        /// Keeps the first available worker idle while the assignment tutorial is active.
+        /// Keeps the first available worker unassigned while the assignment tutorial is active.
         public WorkerAI ReserveFirstWorkerForTutorial()
         {
             if (tutorialReservedWorker != null && workers.Contains(tutorialReservedWorker.gameObject) &&
@@ -1066,7 +1066,7 @@ namespace ResortIsland.Resort
             return null;
         }
 
-        /// Returns an idle tutorial worker to normal automatic assignment if the step is skipped.
+        /// Returns the reserved tutorial worker to normal automatic assignment if the step is skipped.
         public void ReleaseTutorialWorker(WorkerAI worker)
         {
             if (worker == null || tutorialReservedWorker != worker) return;
