@@ -1,3 +1,4 @@
+using ResortIsland.Economy;
 using ResortIsland.Waves;
 using TMPro;
 using UnityEngine;
@@ -10,12 +11,16 @@ namespace ResortIsland.UI
     /// guests land, then "Wave 3 · serving" with the guests still to serve. It sits in the middle of the free
     /// screen: the whole width with the Guest needs panel closed, left of the panel while it is open (it
     /// follows the panel as it slides). "End wave" under it ends the wave early after a second tap.
+    /// The Energy label sits at the top left while the timer is on (the stats row is hidden then, and Energy
+    /// is only spent during a wave); the timer never slides under it.
     public class WaveTimerHud : MonoBehaviour
     {
         private const float RefreshSeconds = 0.1f;
         private const float GroupWidth = 331f;   // the stopwatch hangs 11 px over the left end of the 320 px pill
         private const float SideMargin = 8f;
         private const float ConfirmSeconds = 3f;
+        private const float EnergyWidth = 90f;   // the icon hangs over the left end of the 76 px pill
+        private const float EnergyGap = 8f;
 
         public static WaveTimerHud Instance { get; private set; }
 
@@ -23,11 +28,13 @@ namespace ResortIsland.UI
         public static bool Showing => Instance != null && Instance.canvas != null && Instance.canvas.enabled;
 
         private WaveController waves;
+        private PlayerEconomy economy;
         private Canvas canvas;
         private RectTransform area;
         private RectTransform group;
         private TextMeshProUGUI title;
         private TextMeshProUGUI time;
+        private TextMeshProUGUI energyText;
         private RectTransform barTrack;
         private RectTransform barFill;
         private RectTransform endButton;
@@ -37,6 +44,7 @@ namespace ResortIsland.UI
         private float refreshTimer;
         private float confirmUntil = -1f;
         private bool confirmShown;
+        private int shownEnergy = -1;
 
         public static WaveTimerHud Create(WaveController waves)
         {
@@ -44,6 +52,7 @@ namespace ResortIsland.UI
             var go = new GameObject("Wave Timer Hud");
             var hud = go.AddComponent<WaveTimerHud>();
             hud.waves = waves;
+            hud.economy = FindFirstObjectByType<PlayerEconomy>();
             hud.Build();
             return hud;
         }
@@ -71,6 +80,7 @@ namespace ResortIsland.UI
             }
 
             Center();
+            RefreshEnergy();
 
             refreshTimer -= Time.unscaledDeltaTime;
             if (refreshTimer > 0f) return;
@@ -85,13 +95,24 @@ namespace ResortIsland.UI
             return state == GameState.WaveIncoming || state == GameState.WaveActive || state == GameState.WaveResolving;
         }
 
-        // the middle of the screen part the Guest needs panel leaves free
+        // every frame, so the number drops the moment a Speed Up is paid
+        private void RefreshEnergy()
+        {
+            if (economy == null || energyText == null) return;
+            int energy = economy.Energy;
+            if (energy == shownEnergy) return;
+            shownEnergy = energy;
+            energyText.text = energy.ToString("N0");
+        }
+
+        // the middle of the screen part the Guest needs panel leaves free, right of the Energy label
         private void Center()
         {
             float width = area.rect.width;
             float covered = GuestNeedsPanel.Instance != null ? GuestNeedsPanel.Instance.CoveredWidth : 0f;
+            float left = SideMargin + EnergyWidth + EnergyGap;
             float x = (width - covered - GroupWidth) * 0.5f;
-            x = Mathf.Max(SideMargin, Mathf.Min(x, width - GroupWidth - SideMargin));
+            x = Mathf.Max(left, Mathf.Min(x, width - GroupWidth - SideMargin));
             group.anchoredPosition = new Vector2(Mathf.Round(x), 0f);
         }
 
@@ -195,6 +216,12 @@ namespace ResortIsland.UI
             button.transition = Selectable.Transition.None;
             button.onClick.AddListener(EndTapped);
             endButton.gameObject.SetActive(false);
+
+            // Energy at the top left, level with the timer: a dark pill with the icon over its left end
+            RectTransform energy = At("Energy", area, SideMargin, 25f, EnergyWidth, 34f);
+            Shape(At("Pill", energy, 14f, 0f, 76f, 34f), Ink, Ink, 10f, 0f);
+            Picture(At("Icon", energy, 0f, -2f, 38f, 38f), skin != null ? skin.EnergyIcon : null);
+            energyText = Label(energy, "Value", FontWeight.ExtraBold, 15f, White, 42f, 11.5f, 44f);
 
             canvas.enabled = false;
         }
