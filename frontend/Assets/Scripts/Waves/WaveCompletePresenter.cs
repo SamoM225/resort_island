@@ -7,6 +7,9 @@ namespace ResortIsland.Waves
     {
         public const int MaxStars = 5;
 
+        // satisfaction is a double ratio turned into a float percent, so exactly 90 % can come out as 89.99999
+        private const double PercentTolerance = 0.0001;
+
         private readonly IGameState state;
         private readonly IGameStateTransitions transitions;
         private readonly Func<IWaveResult> resultProvider;
@@ -75,7 +78,8 @@ namespace ResortIsland.Waves
             int stars = Math.Clamp(result.Rating, 1, MaxStars);
             bool perfect = result.Rating == WaveRating.Perfect;
 
-            int percent = (int)Math.Round(Math.Clamp(result.Satisfaction, 0f, 100f), MidpointRounding.AwayFromZero);
+            // rounded down: 89.6 % must not look like the 90 % that starts the 5th star
+            int percent = (int)Math.Floor(Math.Clamp(result.Satisfaction, 0f, 100f) + PercentTolerance);
 
             pendingCoins = Math.Max(0, coinReward(result));
 

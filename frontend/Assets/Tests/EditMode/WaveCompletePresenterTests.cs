@@ -112,6 +112,18 @@ namespace ResortIsland.Tests
 
             Assert.AreEqual(88, view.Percent);
         }
+        [TestCase(89.6f, 89)]
+        [TestCase(89.9f, 89)]
+        [TestCase(89.99999f, 90)]
+        [TestCase(90f, 90)]
+        public void Satisfaction_IsRoundedDown_SoItNeverLooksLikeTheNextStar(float satisfaction, int expected)
+        {
+            result.Satisfaction = satisfaction;
+
+            GoToWaveComplete();
+
+            Assert.AreEqual(expected, view.Percent);
+        }
 
         [Test]
         public void Satisfaction_AboveHundred_IsClampedToHundred()
