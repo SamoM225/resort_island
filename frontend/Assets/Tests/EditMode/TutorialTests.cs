@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
+using ResortIsland.Resort;
 using ResortIsland.Save;
 using ResortIsland.Tutorial;
+using ResortIsland.UI;
 using ResortIsland.Waves;
 using UnityEngine;
 
@@ -76,9 +79,14 @@ namespace ResortIsland.Tests
             TutorialStep move = script.Steps.Find(step => step.Id == "move_worker");
             Assert.IsNotNull(move);
             Assert.AreEqual(TutorialController.WorkerMoved, move.SignalName);
-            Assert.IsFalse(move.IsAcknowledge, "the panel takes the drag: a task step leaves the target usable");
+            Assert.IsFalse(move.IsAcknowledge, "worker and building taps are gameplay actions, not acknowledgements");
             Assert.IsFalse(move.Pause);
-            Assert.IsTrue(move.HasButton, "a way out when no building is free");
+            Assert.IsFalse(move.HasButton, "the assignment step has no skip button");
+            Assert.IsTrue(move.Dim, "only the worker and destination remain undimmed");
+            Assert.IsTrue(move.AllowOutsideTaps, "the island worker and building controls must remain usable");
+            Assert.AreEqual(TutorialTargets.WorkerAssignment, move.Target);
+            Assert.Less(move.CardOffsetX, 0f, "the instruction card is shifted slightly left");
+            Assert.Less(move.CardOffsetY, -100f, "the instruction card is raised substantially");
 
             Assert.AreEqual(GameState.WaveIncoming, script.Steps.Find(step => step.Id == "start_wave")?.CompleteState);
         }
@@ -94,6 +102,85 @@ namespace ResortIsland.Tests
             foreach (TutorialStep step in TutorialScript.Parse(json).Steps)
                 if (!string.IsNullOrEmpty(step.Target))
                     Assert.IsTrue(known.Contains(step.Target), $"step \"{step.Id}\" points at unknown target \"{step.Target}\"");
+        }
+
+        [Test]
+        public void WorldTutorialTargets_CanFrameWorkerAndBuildingTogether()
+        {
+            GameObject workerObject = new GameObject("Worker target");
+            GameObject buildingObject = new GameObject("Building target");
+            Renderer worker = workerObject.AddComponent<SpriteRenderer>();
+            Renderer building = buildingObject.AddComponent<SpriteRenderer>();
+            try
+            {
+                TutorialTargets.RegisterWorld(TutorialTargets.WorkerAssignment, new[] { worker, building });
+
+                Assert.IsTrue(TutorialTargets.TryGetWorld(TutorialTargets.WorkerAssignment, out Renderer[] targets));
+                CollectionAssert.AreEqual(new[] { worker, building }, targets);
+            }
+            finally
+            {
+                TutorialTargets.UnregisterWorld(TutorialTargets.WorkerAssignment);
+                UnityEngine.Object.DestroyImmediate(workerObject);
+                UnityEngine.Object.DestroyImmediate(buildingObject);
+            }
+        }
+
+        [Test]
+        public void TutorialSpotlights_LeaveSeparateWorkerAndBuildingHoles()
+        {
+            MethodInfo method = typeof(TutorialView).GetMethod("BuildDimRects", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.IsNotNull(method);
+            var holes = new List<Rect>
+            {
+                new Rect(10f, 10f, 10f, 10f),
+                new Rect(30f, 30f, 10f, 10f)
+            };
+            var dimRects = new List<Rect>();
+
+            method.Invoke(null, new object[] { 100f, 100f, holes, dimRects, new List<float>(), new List<Vector2>() });
+
+            Assert.IsFalse(Contains(dimRects, new Vector2(15f, 15f)), "worker target stays clear");
+            Assert.IsFalse(Contains(dimRects, new Vector2(35f, 35f)), "building target stays clear");
+            Assert.IsTrue(Contains(dimRects, new Vector2(5f, 5f)), "the rest of the screen remains dimmed");
+        }
+
+        [Test]
+        public void TutorialPointer_MovesFromWorkerToTopOfEmptySlotAfterSelection()
+        {
+            GameObject workerObject = new GameObject("Worker pointer target");
+            GameObject slotObject = new GameObject("Empty slot pointer target", typeof(RectTransform));
+            Renderer worker = workerObject.AddComponent<SpriteRenderer>();
+            RectTransform slot = slotObject.GetComponent<RectTransform>();
+            try
+            {
+                TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, null, worker, true);
+                Assert.IsTrue(TutorialTargets.TryGetPointerTarget(TutorialTargets.WorkerAssignment,
+                    out RectTransform uiTarget, out Renderer worldTarget, out bool above));
+                Assert.IsNull(uiTarget);
+                Assert.AreSame(worker, worldTarget);
+                Assert.IsTrue(above, "the initial pointer is placed directly above the worker");
+
+                TutorialTargets.SetPointerTarget(TutorialTargets.WorkerAssignment, slot, null, true);
+                Assert.IsTrue(TutorialTargets.TryGetPointerTarget(TutorialTargets.WorkerAssignment,
+                    out uiTarget, out worldTarget, out above));
+                Assert.AreSame(slot, uiTarget);
+                Assert.IsNull(worldTarget);
+                Assert.IsTrue(above);
+            }
+            finally
+            {
+                TutorialTargets.ClearPointerTarget(TutorialTargets.WorkerAssignment);
+                UnityEngine.Object.DestroyImmediate(workerObject);
+                UnityEngine.Object.DestroyImmediate(slotObject);
+            }
+        }
+
+        private static bool Contains(List<Rect> rects, Vector2 point)
+        {
+            foreach (Rect rect in rects)
+                if (rect.Contains(point)) return true;
+            return false;
         }
 
         [TestCase(@"{ ""steps"": [ { ""wave"": 1, ""title"": ""x"" } ] }", "no id")]
@@ -160,6 +247,96 @@ namespace ResortIsland.Tests
 
             Assert.IsTrue(runner.Finished);
             Assert.IsTrue(progress.finished);
+        }
+
+        [Test]
+        public void WorkerAssignmentStep_CompletesOnlyOnTheMoveSignal()
+        {
+            const string json = @"{ ""steps"": [
+                { ""id"": ""move_worker"", ""state"": ""AwaitingWave"", ""complete"": ""signal:worker_moved"", ""pause"": false, ""title"": ""Move"", ""button"": ""Skip"" }
+            ] }";
+            Start(json);
+
+            Assert.AreEqual("move_worker", runner.Current?.Id);
+            Assert.IsFalse(runner.Acknowledge(), "the instruction card cannot complete an assignment step");
+            Assert.IsFalse(runner.Signal("worker_selected"), "selecting a worker is not an assignment");
+            Assert.IsFalse(runner.Signal("building_tapped"), "tapping a building is not an assignment");
+            Assert.IsTrue(runner.Signal(TutorialController.WorkerMoved));
+            CollectionAssert.Contains(progress.completed, "move_worker");
+            Assert.IsFalse(runner.Signal(TutorialController.WorkerMoved), "repeated events cannot complete it twice");
+            Assert.AreEqual(1, saves);
+        }
+
+        [Test]
+        public void WorkersPanel_CannotBeClosedUntilWorkerAssignmentTutorialCompletes()
+        {
+            const string json = @"{ ""steps"": [
+                { ""id"": ""move_worker"", ""state"": ""AwaitingWave"", ""complete"": ""signal:worker_moved"", ""pause"": false, ""title"": ""Move"" }
+            ] }";
+            GameObject controllerObject = new GameObject("Tutorial controller test");
+            GameObject panelObject = new GameObject("Guest needs panel test");
+            TutorialRunner activeRunner = new TutorialRunner(TutorialScript.Parse(json), machine, progress);
+            PropertyInfo controllerInstance = typeof(TutorialController).GetProperty(nameof(TutorialController.Instance));
+            try
+            {
+                TutorialController controller = controllerObject.AddComponent<TutorialController>();
+                controllerInstance.SetValue(null, controller); // edit mode does not call Awake
+                GuestNeedsPanel panel = panelObject.AddComponent<GuestNeedsPanel>();
+                typeof(TutorialController).GetField("runner", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(controller, activeRunner);
+
+                Assert.AreEqual(TutorialController.WorkerAssignmentStep, controller.Current?.Id);
+                panel.SetOpen(true);
+                panel.Toggle();
+                Assert.IsTrue(panel.IsOpen, "the Workers button cannot close the panel during the assignment step");
+                panel.SetOpen(false);
+                Assert.IsTrue(panel.IsOpen, "other close requests cannot hide the panel during the assignment step");
+
+                Assert.IsTrue(activeRunner.Signal(TutorialController.WorkerMoved));
+                panel.Toggle();
+                Assert.IsFalse(panel.IsOpen, "normal panel controls return after a successful assignment");
+            }
+            finally
+            {
+                controllerInstance.SetValue(null, null);
+                UnityEngine.Object.DestroyImmediate(panelObject);
+                UnityEngine.Object.DestroyImmediate(controllerObject);
+            }
+        }
+
+        [Test]
+        public void WorkersPanel_OpensWhenTheGameRestartsInTheWorkerAssignmentStep()
+        {
+            const string json = @"{ ""steps"": [
+                { ""id"": ""move_worker"", ""state"": ""AwaitingWave"", ""complete"": ""signal:worker_moved"", ""pause"": false, ""title"": ""Move"" }
+            ] }";
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            GameObject controllerObject = new GameObject("Tutorial controller test");
+            GameObject panelObject = new GameObject("Guest needs panel test");
+            GameObject resortObject = new GameObject("Resort test");
+            PropertyInfo panelInstance = typeof(GuestNeedsPanel).GetProperty(nameof(GuestNeedsPanel.Instance));
+            try
+            {
+                TutorialController controller = controllerObject.AddComponent<TutorialController>();
+                GuestNeedsPanel panel = panelObject.AddComponent<GuestNeedsPanel>();
+                panelInstance.SetValue(null, panel);
+                typeof(TutorialController).GetField("runner", hidden)
+                    .SetValue(controller, new TutorialRunner(TutorialScript.Parse(json), machine, progress));
+                typeof(TutorialController).GetField("resort", hidden)
+                    .SetValue(controller, resortObject.AddComponent<ResortManager>());
+                Assert.IsFalse(panel.IsOpen, "the panel starts closed");
+
+                typeof(TutorialController).GetMethod("RefreshWorkerAssignmentHighlights", hidden).Invoke(controller, null);
+
+                Assert.IsTrue(panel.IsOpen, "the step points into the panel, so it opens it");
+            }
+            finally
+            {
+                panelInstance.SetValue(null, null);
+                UnityEngine.Object.DestroyImmediate(controllerObject);
+                UnityEngine.Object.DestroyImmediate(panelObject);
+                UnityEngine.Object.DestroyImmediate(resortObject);
+            }
         }
 
         [Test]
