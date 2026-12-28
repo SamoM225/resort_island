@@ -65,11 +65,14 @@
             "wave": 1,
             "state": "AwaitingWave",
             "complete": "signal:worker_moved",
-            "target": "guest_needs_panel",
+            "target": "worker_assignment_targets",
             "pause": false,
+            "dim": true,
+            "allow_outside_taps": true,
+            "card_offset_x": -24,
+            "card_offset_y": -140,
             "title": "Move a worker",
-            "body": "Each row is one building. Drag a worker card onto an Empty slot in this list. The worker is there at once and moving is free.\n\nTry it now. Later you can also drop workers right onto buildings on the island.",
-            "button": "Skip"
+            "body": "Tap the highlighted worker, then tap Empty beside the unstaffed building. The worker moves there at once, and a staffed building serves guests about three times faster."
         },
         {
             "id": "start_wave",

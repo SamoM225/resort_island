@@ -20,6 +20,7 @@ namespace ResortIsland.Characters
         private SpriteRenderer selectionOutline;
         private BoxCollider2D workerCollider;
         private bool selected;
+        private bool tutorialHighlighted;
 
         public PlacedBuilding AssignedBuilding => assignedBuilding;
         public Vector3Int AssignedSlot => assignedSlot;
@@ -113,7 +114,14 @@ namespace ResortIsland.Characters
         {
             selected = value;
             if (selectionOutline != null)
-                selectionOutline.enabled = selected;
+                selectionOutline.enabled = selected || tutorialHighlighted;
+        }
+
+        public void SetTutorialHighlighted(bool value)
+        {
+            tutorialHighlighted = value;
+            if (selectionOutline != null)
+                selectionOutline.enabled = selected || tutorialHighlighted;
         }
 
         private void Update()
@@ -209,7 +217,7 @@ namespace ResortIsland.Characters
                 selectionOutline = existing.GetComponent<SpriteRenderer>();
                 if (selectionOutline != null)
                 {
-                    selectionOutline.enabled = selected;
+                    selectionOutline.enabled = selected || tutorialHighlighted;
                     return;
                 }
             }

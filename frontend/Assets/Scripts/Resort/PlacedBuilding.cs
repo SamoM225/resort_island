@@ -6,6 +6,7 @@ namespace ResortIsland.Resort
     public class PlacedBuilding : MonoBehaviour
     {
         private SpriteRenderer spriteRenderer;
+        private SpriteRenderer tutorialHighlightRenderer;
         private Sprite prefabSprite;
 
         public BuildingConfig Config { get; private set; }
@@ -30,6 +31,7 @@ namespace ResortIsland.Resort
             Config = config;
             spriteRenderer = GetComponentInChildren<SpriteRenderer>();
             if (spriteRenderer != null) prefabSprite = spriteRenderer.sprite;
+            RefreshTutorialHighlight();
         }
 
         public void SetCell(Vector3Int cell, Vector3 worldPosition)
@@ -57,6 +59,41 @@ namespace ResortIsland.Resort
             if (spriteRenderer == null) return;
             Sprite sprite = Config != null ? Config.SpriteFor(rotation, Level) : null;
             spriteRenderer.sprite = sprite != null ? sprite : prefabSprite;
+            RefreshTutorialHighlight();
+        }
+
+        public void SetTutorialHighlighted(bool value)
+        {
+            if (spriteRenderer == null)
+                spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+            if (spriteRenderer == null) return;
+            if (!value && tutorialHighlightRenderer == null) return;
+
+            if (tutorialHighlightRenderer == null)
+            {
+                Transform highlight = spriteRenderer.transform.Find("BuildingTutorialHighlight");
+                if (highlight != null)
+                    tutorialHighlightRenderer = highlight.GetComponent<SpriteRenderer>();
+                if (tutorialHighlightRenderer == null)
+                {
+                    var go = new GameObject("BuildingTutorialHighlight");
+                    go.transform.SetParent(spriteRenderer.transform, false);
+                    tutorialHighlightRenderer = go.AddComponent<SpriteRenderer>();
+                    tutorialHighlightRenderer.color = new Color(1f, 0.75f, 0.2f, 0.9f);
+                    tutorialHighlightRenderer.transform.localScale = Vector3.one * 1.08f;
+                }
+            }
+
+            tutorialHighlightRenderer.enabled = value;
+            RefreshTutorialHighlight();
+        }
+
+        private void RefreshTutorialHighlight()
+        {
+            if (tutorialHighlightRenderer == null || spriteRenderer == null) return;
+            tutorialHighlightRenderer.sprite = spriteRenderer.sprite;
+            tutorialHighlightRenderer.sortingLayerID = spriteRenderer.sortingLayerID;
+            tutorialHighlightRenderer.sortingOrder = spriteRenderer.sortingOrder - 1;
         }
     }
 }
