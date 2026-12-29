@@ -18,6 +18,7 @@ namespace ResortIsland.Waves
         private NeedsPresenter presenter;
         private NeedToasts needToasts;
         private WorkerMoveToast workerMoveToast;
+        private IGameState gameState;
 
         private IEnumerator Start()
         {
@@ -59,13 +60,26 @@ namespace ResortIsland.Waves
 
             if (waveController.InterruptedWave is int interrupted)
                 ShowToast(WaveProgress.InterruptedToast(interrupted));
+
+            // the Guest needs panel and Wave Complete cover the same part of the screen, so the panel closes first
+            gameState = waveController.State;
+            if (gameState != null)
+                gameState.Changed += OnGameStateChanged;
         }
 
         private void OnDestroy()
         {
+            if (gameState != null)
+                gameState.Changed -= OnGameStateChanged;
             presenter?.Dispose();
             needToasts?.Dispose();
             workerMoveToast?.Dispose();
+        }
+
+        private void OnGameStateChanged(GameState current)
+        {
+            if (current == GameState.WaveComplete && GuestNeedsPanel.Instance != null)
+                GuestNeedsPanel.Instance.SetOpen(false);
         }
 
         private static void ShowToast(string text)
