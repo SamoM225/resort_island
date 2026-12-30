@@ -32,9 +32,9 @@ namespace ResortIsland.Tests
             IReadOnlyList<NextTimeRow> rows = WaveCompleteTexts.NextTime(summary);
 
             Assert.AreEqual(2, rows.Count);
-            Assert.AreEqual("Drinks · waited 14 s", rows[0].Title);
+            Assert.AreEqual("Drinks · long queue for 14 s", rows[0].Title);
             Assert.AreEqual("Mostly without a Worker", rows[0].Cause);
-            Assert.AreEqual("Food · waited 9 s", rows[1].Title);
+            Assert.AreEqual("Food · long queue for 9 s", rows[1].Title);
             Assert.AreEqual("Every seat busy, upgrade the Restaurant", rows[1].Cause);
             Assert.AreEqual(ImprovementReason.TooSmall, rows[1].Reason);
         }
