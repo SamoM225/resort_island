@@ -9,7 +9,7 @@ namespace ResortIsland.Waves
     public sealed class NextTimeRow
     {
         public string NeedId;
-        /// "Drinks · waited 14 s"
+        /// "Drinks · long queue for 14 s"
         public string Title;
         /// "Mostly without a Worker" or "Every seat busy, upgrade the Beach Bar"
         public string Cause;
@@ -46,7 +46,7 @@ namespace ResortIsland.Waves
                 .Select(improvement => new NextTimeRow
                 {
                     NeedId = improvement.NeedId,
-                    Title = $"{GuestNeedsModel.NeedName(improvement.NeedId)} · waited {Seconds(improvement.QueueSeconds)} s",
+                    Title = $"{GuestNeedsModel.NeedName(improvement.NeedId)} · long queue for {Seconds(improvement.QueueSeconds)} s",
                     Cause = improvement.Reason == ImprovementReason.NoWorker
                         ? "Mostly without a Worker"
                         : $"Every seat busy, upgrade the {BuildingFor(improvement.NeedId)}",

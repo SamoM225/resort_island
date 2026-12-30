@@ -153,9 +153,9 @@ namespace ResortIsland.UI
             nameText.text = building + " · Lv" + offer.Level + " → Lv" + offer.NextLevel;
             subtitleText.text = "After Wave " + waves.State.NextWave + " · upgrades happen between waves";
             reasonText.text = recommendation.Reason == UpgradeReason.SeatsFull
-                ? need + " had the longest queue this wave — " + seconds + " s, even with a Worker there. " +
+                                ? need + " was the biggest bottleneck this wave, for " + seconds + " s, even with a Worker there. " +
                   "Every seat was busy, so more seats fix it."
-                : need + " queued for " + seconds + " s, mostly while " + building + " had no Worker. " +
+                                  : need + " was a bottleneck for " + seconds + " s, mostly while " + building + " had no Worker. " +
                   "More seats let it cope on its own (Lv" + offer.NextLevel + ": ~" + offer.NextPerWaveAlone + " per wave without a Worker).";
             buildingIcon.sprite = suggested.Config.SpriteFor(suggested.Rotation, suggested.Level);
             coinsText.text = "You have " + UpgradeUi.Coins(upgrades.Coins) + " Coins. You can also tap any building on the island before the next wave.";
